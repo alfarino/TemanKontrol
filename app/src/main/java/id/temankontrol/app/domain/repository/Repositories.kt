@@ -65,6 +65,7 @@ interface NoteRepository {
 interface FollowUpRepository {
     fun observeByConsultation(id: ConsultationId): Flow<List<FollowUpAction>>
     fun observeOpen(limit: Int = 5): Flow<List<OpenFollowUp>>
+    fun observeAllWithConsultation(): Flow<List<FollowUpWithConsultation>>
     suspend fun get(actionId: String): AppResult<FollowUpAction>
     suspend fun create(id: ConsultationId, input: FollowUpInput): AppResult<String>
     suspend fun update(actionId: String, input: FollowUpInput): AppResult<Unit>

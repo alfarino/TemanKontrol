@@ -106,6 +106,14 @@ data class OpenFollowUp(
     val consultationTitle: String
 )
 
+data class FollowUpWithConsultation(
+    val action: FollowUpAction,
+    val consultationTitle: String,
+    val consultationAppointmentAt: Instant,
+    val facilityName: String? = null,
+    val providerName: String? = null
+)
+
 data class QuestionSuggestion(
     val id: String,
     val category: SuggestionCategory,

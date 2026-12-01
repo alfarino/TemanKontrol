@@ -317,3 +317,38 @@ object KmpReminderScheduler {
         }
     }
 }
+
+const val KMP_DEFERRED_PREFIX = "Ditindaklanjuti"
+
+val KMP_DEFER_QUICK_REASONS = listOf(
+    "Perlu hasil lab",
+    "Perlu pemeriksaan",
+    "Tunggu keputusan dokter",
+    "Tanya di kunjungan berikutnya"
+)
+
+data class KmpUndoDeferToken(
+    val questionId: String,
+    val followUpId: String,
+    val previousDiscussed: Boolean,
+    val previousAnswer: String?
+)
+
+fun buildKmpFollowUpDescription(
+    sourceTitle: String,
+    openFollowUpTexts: List<String> = emptyList()
+): String {
+    val header = "Rencana Tindak Lanjut dari Kunjungan ${sourceTitle.trim()}"
+    val bullets = openFollowUpTexts.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(3)
+    val full = if (bullets.isEmpty()) header else "$header\n" + bullets.joinToString("\n") { "• $it" }
+    return full.take(KmpValidation.MAX_CONSULTATION_REASON)
+}
+
+fun buildKmpFollowUpTitle(
+    sourceTitle: String,
+    actionText: String? = null
+): String {
+    val cleanAction = actionText?.trim().orEmpty()
+    val raw = if (cleanAction.isNotEmpty()) cleanAction else "${sourceTitle.trim()} · Lanjutan"
+    return raw.take(KmpValidation.MAX_CONSULTATION_TITLE)
+}

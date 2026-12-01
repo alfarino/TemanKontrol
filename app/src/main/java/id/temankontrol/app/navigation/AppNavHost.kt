@@ -21,9 +21,9 @@ import id.temankontrol.app.feature.about.AboutScreen
 import id.temankontrol.app.feature.account.AccountSyncScreen
 import id.temankontrol.app.feature.account.AuthScreen
 import id.temankontrol.app.feature.backup.BackupScreen
-import id.temankontrol.app.feature.consultation.detail.ConsultationDetailScreen
-import id.temankontrol.app.feature.consultation.form.ConsultationFormScreen
+import id.temankontrol.app.feature.consultation.detail.ConsultationWorkspaceScreen
 import id.temankontrol.app.feature.consultation.mode.ConsultationModeScreen
+import id.temankontrol.app.feature.followup.AllFollowUpsScreen
 import id.temankontrol.app.feature.followup.FollowUpScreen
 import id.temankontrol.app.feature.history.HistoryScreen
 import id.temankontrol.app.feature.home.HomeScreen
@@ -63,7 +63,7 @@ fun AppNavHost(
     LaunchedEffect(isNoticeAccepted, deepLinkConsultationId, deepLinkOpenBackup) {
         if (!isNoticeAccepted) return@LaunchedEffect
         if (!deepLinkConsultationId.isNullOrBlank()) {
-            navController.navigate(ConsultationDetailRoute(id = deepLinkConsultationId)) {
+            navController.navigate(ConsultationWorkspaceRoute(id = deepLinkConsultationId)) {
                 launchSingleTop = true
             }
             onDeepLinkConsumed()
@@ -126,13 +126,16 @@ fun AppNavHost(
             composable<HomeRoute> {
                 HomeScreen(
                     onNavigateToDetail = { id ->
-                        navController.navigate(ConsultationDetailRoute(id = id))
+                        navController.navigate(ConsultationWorkspaceRoute(id = id))
                     },
                     onNavigateToCreate = {
-                        navController.navigate(ConsultationFormRoute())
+                        navController.navigate(ConsultationWorkspaceRoute())
                     },
                     onNavigateToHistory = {
                         navController.navigate(HistoryRoute)
+                    },
+                    onNavigateToFollowUpCenter = {
+                        navController.navigate(AllFollowUpsRoute)
                     },
                     onNavigateToSettings = {
                         navController.navigate(AccountSyncRoute)
@@ -144,7 +147,7 @@ fun AppNavHost(
                         navController.navigate(BackupRoute)
                     },
                     onNavigateToQuestions = { id ->
-                        navController.navigate(QuestionRoute(consultationId = id))
+                        navController.navigate(ConsultationWorkspaceRoute(id = id))
                     },
                     onNavigateToConsultationMode = { id ->
                         navController.navigate(ConsultationModeRoute(consultationId = id))
@@ -155,10 +158,13 @@ fun AppNavHost(
             composable<HistoryRoute> {
                 HistoryScreen(
                     onNavigateToDetail = { id ->
-                        navController.navigate(ConsultationDetailRoute(id = id))
+                        navController.navigate(ConsultationWorkspaceRoute(id = id))
                     },
                     onNavigateToCreate = {
-                        navController.navigate(ConsultationFormRoute())
+                        navController.navigate(ConsultationWorkspaceRoute())
+                    },
+                    onNavigateToConsultationMode = { id ->
+                        navController.navigate(ConsultationModeRoute(consultationId = id))
                     }
                 )
             }
@@ -227,40 +233,26 @@ fun AppNavHost(
                 )
             }
 
-            composable<ConsultationDetailRoute> {
-                ConsultationDetailScreen(
+            composable<ConsultationWorkspaceRoute> {
+                ConsultationWorkspaceScreen(
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToEdit = { id ->
-                        navController.navigate(ConsultationFormRoute(id = id))
-                    },
-                    onNavigateToCreateConsultation = {
-                        navController.navigate(ConsultationFormRoute())
-                    },
-                    onNavigateToQuestions = { id ->
-                        navController.navigate(QuestionRoute(consultationId = id))
-                    },
                     onNavigateToNotes = { id ->
                         navController.navigate(NoteRoute(consultationId = id))
                     },
                     onNavigateToFollowUps = { id ->
                         navController.navigate(FollowUpRoute(consultationId = id))
                     },
-                    onNavigateToConsultationMode = { id ->
-                        navController.navigate(ConsultationModeRoute(consultationId = id))
-                    },
                     onNavigateToSummary = { id ->
                         navController.navigate(SummaryPreviewRoute(consultationId = id))
-                    }
-                )
-            }
-
-            composable<ConsultationFormRoute> {
-                ConsultationFormScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onSuccess = { newId ->
-                        navController.navigate(ConsultationDetailRoute(id = newId)) {
-                            popUpTo(HomeRoute)
-                        }
+                    },
+                    onCreateFollowUpConsultation = { sourceId, actionText, dueDateIso ->
+                        navController.navigate(
+                            ConsultationWorkspaceRoute(
+                                sourceConsultationId = sourceId,
+                                prefillTitle = actionText,
+                                prefillDueDateIso = dueDateIso
+                            )
+                        )
                     }
                 )
             }
@@ -279,18 +271,55 @@ fun AppNavHost(
 
             composable<FollowUpRoute> {
                 FollowUpScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.popBackStack() },
+                    onCreateConsultationFromFollowUp = { action, facility, provider ->
+                        navController.navigate(
+                            ConsultationWorkspaceRoute(
+                                sourceConsultationId = action.consultationId.value,
+                                prefillTitle = action.text,
+                                prefillFacility = facility,
+                                prefillProvider = provider,
+                                prefillDueDateIso = action.dueDate?.toString()
+                            )
+                        )
+                    }
+                )
+            }
+
+            composable<AllFollowUpsRoute> {
+                AllFollowUpsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToConsultation = { id ->
+                        navController.navigate(ConsultationWorkspaceRoute(id = id))
+                    },
+                    onNavigateToHistory = {
+                        navController.navigate(HistoryRoute)
+                    },
+                    onCreateConsultationFromFollowUp = { item ->
+                        navController.navigate(
+                            ConsultationWorkspaceRoute(
+                                sourceConsultationId = item.action.consultationId.value,
+                                prefillTitle = item.action.text,
+                                prefillFacility = item.facilityName,
+                                prefillProvider = item.providerName,
+                                prefillDueDateIso = item.action.dueDate?.toString()
+                            )
+                        )
+                    }
                 )
             }
 
             composable<ConsultationModeRoute> {
                 ConsultationModeScreen(
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToNotes = { id ->
-                        navController.navigate(NoteRoute(consultationId = id))
-                    },
-                    onNavigateToQuestions = { id ->
-                        navController.navigate(QuestionRoute(consultationId = id))
+                    onCreateFollowUpConsultation = { sourceId, actionText, dueDateIso ->
+                        navController.navigate(
+                            ConsultationWorkspaceRoute(
+                                sourceConsultationId = sourceId,
+                                prefillTitle = actionText,
+                                prefillDueDateIso = dueDateIso
+                            )
+                        )
                     }
                 )
             }

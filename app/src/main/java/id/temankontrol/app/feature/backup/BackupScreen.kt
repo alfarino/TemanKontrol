@@ -151,7 +151,7 @@ fun BackupContent(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Tanpa akun & tanpa internet: ekspor seluruh data menjadi satu berkas .tkbackup lalu simpan ke Google Drive, komputer, atau flashdisk Anda.",
+                        text = "Simpan semua data ke satu berkas .tkbackup.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )

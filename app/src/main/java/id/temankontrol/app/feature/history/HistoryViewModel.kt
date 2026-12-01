@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import id.temankontrol.app.domain.model.ConsultationStatus
 import id.temankontrol.app.domain.model.ConsultationSummary
 import id.temankontrol.app.domain.model.StatusFilter
 import id.temankontrol.app.domain.repository.ConsultationRepository
@@ -50,10 +51,11 @@ class HistoryViewModel @Inject constructor(
                     (item.facilityName?.contains(trimmed, ignoreCase = true) == true)
             }
         }
+        val sortedList = sortConsultationsForHistory(filteredList)
         HistoryUiState(
             filter = filter,
             searchQuery = query,
-            consultations = filteredList,
+            consultations = sortedList,
             isLoading = false
         )
     }.stateIn(
@@ -69,4 +71,25 @@ class HistoryViewModel @Inject constructor(
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
     }
+}
+
+internal fun sortConsultationsForHistory(list: List<ConsultationSummary>): List<ConsultationSummary> {
+    return list.sortedWith { a, b ->
+        val groupA = historySortGroup(a)
+        val groupB = historySortGroup(b)
+        if (groupA != groupB) {
+            groupA.compareTo(groupB)
+        } else {
+            when (groupA) {
+                1 -> a.appointmentAt.compareTo(b.appointmentAt) // Terjadwal terdekat di atas (ASC)
+                else -> b.appointmentAt.compareTo(a.appointmentAt) // Terlewat & riwayat terbaru di atas (DESC)
+            }
+        }
+    }
+}
+
+private fun historySortGroup(summary: ConsultationSummary): Int = when {
+    summary.status == ConsultationStatus.SCHEDULED && summary.isPastDue -> 0
+    summary.status == ConsultationStatus.SCHEDULED -> 1
+    else -> 2
 }

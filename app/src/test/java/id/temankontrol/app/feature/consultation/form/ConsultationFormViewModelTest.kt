@@ -116,4 +116,29 @@ class ConsultationFormViewModelTest {
         assertTrue(viewModel.uiState.value.isPastDate)
         assertEquals(pastDate, viewModel.uiState.value.appointmentDate)
     }
+
+    @Test
+    fun prefillSavedState_populatesFieldsFromFollowUp() {
+        val targetDate = LocalDate.now().plusDays(14)
+        val savedState = SavedStateHandle(
+            mapOf(
+                "prefillTitle" to "Cek Lab HbA1c",
+                "prefillReason" to "Tindak lanjut evaluasi gula darah",
+                "prefillFacility" to "RSUP Dr. M. Djamil",
+                "prefillProvider" to "dr. Andi SpPD",
+                "prefillDueDateIso" to targetDate.toString()
+            )
+        )
+        val viewModel = ConsultationFormViewModel(repository, savedState)
+        val state = viewModel.uiState.value
+
+        assertNull(state.id)
+        assertTrue(state.isPrefilledFromFollowUp)
+        assertFalse(state.isDirty)
+        assertEquals("Cek Lab HbA1c", state.title)
+        assertEquals("Tindak lanjut evaluasi gula darah", state.reason)
+        assertEquals("RSUP Dr. M. Djamil", state.facilityName)
+        assertEquals("dr. Andi SpPD", state.providerName)
+        assertEquals(targetDate, state.appointmentDate)
+    }
 }

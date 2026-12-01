@@ -124,6 +124,17 @@ Setiap perubahan pada dokumen ini:
 | DEC-036 | **Perombakan Besar-Besaran UI/UX v3.0 ("Warm Healthcare Companion")**: desain ulang menyeluruh seluruh layar dengan *Hero Countdown & Readiness Card* di Beranda, *3-Step Guided Stepper* (Sebelum → Saat → Sesudah Kontrol) di Detail Kunjungan, *Bento Quick Actions*, *Inline Audio Waveform*, dan *4-Tab Bottom Navigation* (Beranda, Jadwal & Riwayat, Alarm, Profil & Akun). | Menjawab permintaan klien agar tampilan jauh lebih menarik, modern, tidak tampak seperti form kaku, dan sangat mudah digunakan oleh pasien segala usia. | Active (v3.0) |
 | DEC-037 | Kepatuhan **UU PDP No. 27/2022** & **Apple App Store Guideline 5.1.1(v)**: wajib menyediakan halaman Kebijakan Privasi (`https://temankontrol.unand.tech/privacy`), persetujuan eksplisit saat registrasi akun, enkripsi TLS 1.3 + enkripsi penyimpanan server, serta fitur **"Hapus Akun & Seluruh Data Permanen"** di dalam aplikasi. | Syarat hukum penyimpanan data kesehatan di server dan syarat mutlak kelulusan review Apple App Store & Google Play Store. | Active (v3.0) |
 | DEC-038 | Fitur ekspor/impor berkas `.tkbackup` (DEC-022) **tetap dipertahankan** berdampingan dengan pemulihan akun cloud | Memberi jaminan ganda: pengguna yang belum login atau berada di area tanpa internet tetap bisa mencadangkan data secara lokal. | Active (v3.0) |
+| DEC-039 | **Penyederhanaan Entry Point Mode Konsultasi Fokus (`F-15`)**: menghilangkan kartu promo/banner "Mode Konsultasi Fokus" yang berulang dari dalam Detail Kunjungan (Tahap 2) serta merapikan duplikasi aksi di Beranda; akses Mode Konsultasi Fokus dipusatkan melalui **tombol Play (`▶ Mulai Konsultasi`) dengan dialog konfirmasi** pada daftar Jadwal & Riwayat Kunjungan (`SCR-08`, serta aksi kontekstual di Hero Kunjungan Terdekat). *Amends DEC-036.* | Menghilangkan kebingungan urutan pakai aplikasi dan mencegah tap tidak sengaja masuk ke layar fokus ruang periksa. | Active (v3.1 Proposed) |
+| DEC-040 | **Penataan Tegas 3 Sub-Bagian Detail Kunjungan (`SCR-04`)**: Tahap 1 (*Persiapan*: alarm + daftar pertanyaan + lampiran persiapan), Tahap 2 (*Saat Kontrol*: checklist dibahas + jawaban inline + lampiran Foto/VN + tambah pertanyaan mendadak), Tahap 3 (*Hasil & Aksi*: catatan hasil + lampiran tambahan + tindak lanjut kunjungan + ekspor/tutup kunjungan). | Memisahkan kegunaan setiap tahap secara kronologis agar tidak ada fungsi yang tumpang tindih. | Active (v3.1 Proposed) |
+| DEC-041 | **Pengurutan & Highlight Cerdas di Jadwal & Riwayat Kunjungan (`SCR-08`)**: prioritas urutan dari atas ke bawah adalah (1) kunjungan `SCHEDULED` **terlewat (`isPastDue`) dengan highlight aksen merah tegas**, (2) kunjungan `SCHEDULED` **terdekat (`appointmentAt` terdekat paling atas)** dengan tombol Play `Mulai Konsultasi`, dan (3) riwayat `COMPLETED`/`CANCELLED` terbaru. *Supersedes FR-014 (all descending).* | Memastikan jadwal mendesak/terlewat dan kontrol terdekat langsung terlihat di bagian paling atas tanpa tertutup jadwal yang masih lama. | Active (v3.1 Proposed) |
+| DEC-042 | **Konteks Tindak Lanjut per Kunjungan + Halaman Khusus Tindak Lanjut (`SCR-21`)**: menghapus daftar tindak lanjut acak di Beranda agar tindak lanjut melekat jelas per kunjungan, sekaligus menyediakan **Halaman Khusus Tindak Lanjut (`SCR-21`)** yang mengelompokkan tindak lanjut berdasarkan kunjungannya dan memiliki tombol **inisiasi kunjungan baru (`SCR-03` pre-filled)** langsung dari item tindak lanjut. | Menghubungkan rencana tindak lanjut pasca-kontrol dengan pembuatan jadwal kunjungan berikutnya dalam 1 alur mulus. | Active (v3.1 Proposed) |
+| DEC-043 | Migrasi backend cloud aktif ke **Supabase** (`https://hgtrpbagnosmrznjijph.supabase.co`: Auth, Postgres + RLS + RPC LWW, Storage `attachments`, Edge Function `delete-account`, Auto-Sync, & isolasi ganti akun) + penyelarasan KMP Android & iOS. *Supersedes DEC-034 (server self-hosted Ubuntu/unand.tech).* | Menghindari downtime VPS pribadi, menyediakan email OTP resmi, dan menyatukan implementasi `:app` Android serta `:composeApp` iOS. | Active (v3.1) |
+| DEC-044 | **Unifikasi Tambah & Detail Kunjungan (`ConsultationWorkspace`)**: `SCR-03` dan `SCR-04` dilebur menjadi satu layar 3-Tahap identik: Tahap 1 (*Persiapan*: seluruh input data & jadwal kunjungan), Tahap 2 (*Saat Kontrol*: daftar pertanyaan dengan bottom sheet tambah/ubah, chip pembuka, katalog 20 saran, prioritas, checklist *Terjawab*, jawaban inline, lampiran, & *Simpan ke Tindak Lanjut*), Tahap 3 (*Hasil & Aksi*). *Supersedes DEC-040.* | Menghilangkan 2 pola layar terpisah untuk 1 objek yang sama serta menghapus lompatan antar-layar saat menyusun pertanyaan atau mengubah info kunjungan. | Active (v3.2) |
+| DEC-045 | **Aturan "Semua Pertanyaan Terjawab" (Opsi A — Konfirmasi Fleksibel) + Aksi "Simpan ke Tindak Lanjut"**: saat pindah Tahap 2 → Tahap 3 dengan pertanyaan yang belum terjawab & belum ditindaklanjuti, tampil dialog pengingat dengan pilihan *Tinjau*, *Simpan ke Tindak Lanjut*, atau *Tetap Lanjut*. Aksi *Simpan ke Tindak Lanjut* membuat tindak lanjut otomatis (opsional alasan cepat), menandai pertanyaan sebagai `Ditindaklanjuti` tanpa migrasi DB (`isDiscussed = true`, prefix `Ditindaklanjuti`), dan mendukung *Urungkan*. | Membantu pasien menuntaskan pertanyaan yang tertunda secara medis sambil menjaga kompatibilitas skema Room/Supabase tanpa migrasi. | Active (v3.2) |
+| DEC-046 | **Inisiasi Kunjungan Baru Otomatis Maksimal dari Tindak Lanjut**: membuka `ConsultationWorkspace` baru (Tahap 1) dengan *Deskripsi Kunjungan* otomatis `"Rencana Tindak Lanjut dari Kunjungan {Judul sebelumnya}"` (+ ringkasan tindak lanjut terbuka), judul, faskes, dokter, tanggal tenggat, jam yang sama, serta menyalin otomatis pertanyaan belum terjawab / ditindaklanjuti saat Tahap 1 disimpan. *Amends DEC-042.* | Mengurangi pengetikan ulang pasien untuk kontrol berkala. | Active (v3.2) |
+| DEC-047 | **Mode Konsultasi 3-Tahap Inline (`SCR-16` v3.2)**: tetap dibuka dari tombol Play + dialog konfirmasi di `SCR-08`, namun mencakup 3 tahap penuh dalam mode fokus (1. Ringkasan Persiapan baca-cepat, 2. Fokus Pertanyaan + *Terjawab* + *Simpan ke Tindak Lanjut* + *+ Pertanyaan*, 3. Hasil & Tindak Lanjut + *Buat Kunjungan Baru* + *Selesai Konsultasi* inline). | Menghilangkan keharusan keluar dari Mode Konsultasi untuk mengisi catatan hasil dan rencana tindak lanjut. | Active (v3.2) |
+| DEC-048 | **Umpan Balik Ringkas & Pembersihan UI/Teks Anti-Slop v3.2**: simpan jawaban memakai indikator tombol `✓ Tersimpan` (~1,2 dtk) tanpa snackbar; snackbar lainnya ≤ 2 dtk; menghapus skor fiktif *"Kesiapan %"* & grid bento warna-warni di Beranda; menyederhanakan kartu 1 lapis, tab bergaris bawah, & menyembunyikan info teknis server; memangkas kalimat panjang menjadi ≤ 1 kalimat (≤ 12 kata) tanpa menghapus peringatan keselamatan wajib. | Menghilangkan kesan template AI generik (*AI slop*) dan mempercepat pemindaian layar. | Active (v3.2) |
+| DEC-049 | **Logo Vektor Datar "Gelembung Centang" (Konsep A)**: mengganti logo raster bergaya glassmorphism menjadi ikon vektor datar 2 warna (gelembung obrolan putih berekor centang di atas `#0B6E72`), lengkap dengan *monochrome layer* Android 13+, mipmap, splash datar, dan seluruh ukuran iOS `AppIcon`. | Menjaga keterbacaan tajam di ukuran 48 px, mendukung *themed icon*, dan menyelaraskan identitas visual profesional. | Active (v3.2) |
 
 ---
 
@@ -1523,6 +1534,8 @@ Semua pertanyaan blocking telah dijawab. Sisa pertanyaan non-blocking:
 | 1.0 | 6 Okt 2026 | **Approved.** OQ-01–04 dijawab (DEC-001, 002, 005, 007). Ditambahkan: Decision Log, Glosarium, kontrak repository Kotlin, skema Room + index, validation rules (VR), microcopy SSOT, design tokens, katalog saran, standar performa terukur (NFR-024–030) & aturan implementasi, privasi teknis (backup off, tanpa INTERNET), aksesibilitas (NFR-031–033), kompatibilitas (edge-to-edge, predictive back, dark mode), F-08 Beranda & F-09 Tentang, FR-023–025, AC-17–22, TC-021–024, technical spike TS-01, engineering conventions, references. Lokasi dipindah ke `docs/PRD.md`. |
 | **2.0 (Final)** | **17 Nov 2026** | **Final SSOT Terpadu.** Menggabungkan PRD v1.0 dan seluruh revisi fitur klien (`PRD-REVISION-FEATURE.md`): F-10 Cadangan & Pemulihan `.tkbackup` (AES-256 opsional, tanpa login/internet), F-11 Pertanyaan Terbuka (katalog 20 template / 5 kategori termasuk Pemahaman, chip awalan, petunjuk non-blocking VR-18, jawaban dicatat VR-13), F-12 Pengingat Lokal privat (DEC-025/026), F-13 Lampiran Foto & VN **per pertanyaan** dan di **Catatan Tambahan / Hasil Konsultasi** (DEC-031), F-14 Kunci Aplikasi (DEC-028), F-15 Mode Konsultasi, F-16 Bawa Pertanyaan, F-17 Ringkasan & Bagikan (Teks/PDF); penghapusan batas 3 pertanyaan prioritas (DEC-030); pembaruan skema Room v1→v2→v3, SCR-10..SCR-17, FR-026..060, NFR-040..052, VR-13..19, AC-23..41, dan TC-025..033. |
 | **3.0 (Master Plan)** | **26 Nov 2026** | **Ekspansi Multiplatform, Cloud Self-Hosted, Alarm Engine, & UI Overhaul v3.0.** Menambahkan keputusan `DEC-032` s/d `DEC-038` dan spesifikasi lengkap **§32**: (1) **F-18 Login, Akun & Pemulihan/Sinkronisasi Cloud** pada **Private Ubuntu Server + Cloudflare (`api.temankontrol.unand.tech`)**, (2) **Perbaikan Bug Notifikasi & Engine Pengingat Setara Alarm Berbunyi (`F-12 v3` / `SCR-20`)** dengan `setAlarmClock`, stream `USAGE_ALARM`, Full-Screen Alert, Snooze, & tombol Tes Alarm, (3) **Opsi 2A Kotlin Multiplatform (KMP) + Compose Multiplatform (CMP)** untuk **Android & iPhone (iOS 16+)**, (4) **Perombakan Besar-Besaran UI/UX v3.0 ("Warm Healthcare Companion")**, serta `FR-061`..`FR-082`, `NFR-053`..`NFR-062`, `AC-42`..`AC-55`, `TC-034`..`TC-045`, dan Roadmap Eksekusi **Phase 11 s/d Phase 16**. |
+| **3.1 (Refinement & Cloud Sync)** | **2 Des 2026** | **Pembaruan Alur Kunjungan, Urutan Jadwal, Pusat Tindak Lanjut (`SCR-21`), Standar UI Anti-Slop AI, & Backend Supabase.** Menambahkan `DEC-039` s/d `DEC-043` dan **§33**: (1) Menghilangkan kartu Mode Konsultasi Fokus berulang di Tahap 2 & duplikasi Beranda, diganti **tombol Play (`▶ Mulai Konsultasi`) + dialog konfirmasi** di Jadwal & Riwayat Kunjungan (`SCR-08`); (2) Penegasan ulang urutan & fungsi **3 sub-bagian Detail Kunjungan** (`SCR-04`); (3) **Pengurutan cerdas `SCR-08`** (Terlewat dengan highlight merah teratas → Terjadwal terdekat di atas → Riwayat selesai/batal); (4) **Tindak lanjut terisolasi per kunjungan + Halaman Khusus Tindak Lanjut (`SCR-21`)** yang dapat langsung **menginisiasi pembuatan kunjungan baru** (`SCR-03` pre-filled); (5) Pedoman visual **Anti-Slop AI** dan pembaruan `FR-083`..`FR-088`, `AC-51`..`AC-55`. |
+| **3.2 (Unified Workspace & Anti-Slop)** | **2 Des 2026** | **Satu Ruang Kerja Kunjungan (Tambah = Detail), Mode Konsultasi 3 Tahap, Otomatisasi Tindak Lanjut, Logo Vektor Datar, & Pembersihan UI/Teks Anti-Slop.** Menambahkan `DEC-044` s/d `DEC-049`, **§34**, `FR-089`..`FR-095`, dan `AC-56`..`AC-62`. |
 
 ---
 
@@ -1781,3 +1794,131 @@ Melanjutkan Phase 0–10 yang telah selesai, pengembangan v3.0 dibagi menjadi **
 | **Phase 14** | **Fitur Login, Akun & Offline-First Cloud Sync di Aplikasi (`F-18`)** | Layar Login/Register (`SCR-18`), Profil & Sync (`SCR-19`), Ktor Client, `OfflineFirstSyncEngine` (delta push/pull, merge Guest → Account, upload/download Foto & VN), penyimpanan token aman | Unit test `SyncEngineTest` (konflik LWW, offline queue, merge guest, restore akun) + `lintDebug` |
 | **Phase 15** | **Migrasi ke Opsi 2A — Kotlin Multiplatform (KMP) + Compose Multiplatform (Android & iPhone/iOS)** | Restrukturisasi ke `:composeApp` (`commonMain`, `androidMain`, `iosMain`) + `:iosApp`, Room KMP + DataStore KMP + Koin DI, adapter iOS (`UNUserNotificationCenter` `.caf`, `PHPicker`, `AVAudioRecorder`, `LAContext` FaceID, `UIGraphicsPDFRenderer`) | Build & test `commonTest` + `androidUnitTest` + verifikasi kompilasi source set `iosMain` |
 | **Phase 16** | **Verifikasi End-to-End v3.0, Deployment `unand.tech`, & Release Build** | Deployment Docker Compose di Ubuntu Server + Cloudflare Tunnel `api.temankontrol.unand.tech`, uji sinkronisasi lintas perangkat, `assembleRelease` v3.0.0 | Seluruh unit test, instrumented test, API sync test, & `assembleRelease` hijau |
+
+---
+
+## 33. Pembaruan Perencanaan v3.1 (Penyederhanaan Alur, Highlight Jadwal, Pusat Tindak Lanjut, & Standar UI Anti-Slop AI)
+
+Bagian ini mencatat penyempurnaan struktur produk dan UI/UX berdasarkan evaluasi penggunaan nyata atas v3.0 (`DEC-039` s/d `DEC-043`).
+
+### 33.1 Penyederhanaan Beranda & Pintu Masuk Mode Konsultasi Fokus (`DEC-039`)
+
+1. **Menghilangkan Duplikasi Aksi & Tampilan Berulang:**
+   - **Beranda (`SCR-02`)** disederhanakan agar fokus menjawab kebutuhan instan pengguna saat membuka aplikasi (*"Kapan kontrol terdekat saya, dan apakah saya sudah siap?"*) tanpa mengulang daftar sub-menu yang sudah ada di Detail Kunjungan maupun daftar tindak lanjut acak lintas kunjungan.
+   - Kartu/banner promo besar **"Mode Konsultasi Fokus"** di dalam Detail Kunjungan Tahap 2 **dihapus** karena membuat halaman terasa repetitif dan membingungkan urutan pemakaian.
+2. **Tombol Play (`▶ Mulai Konsultasi`) + Dialog Konfirmasi di Jadwal & Riwayat Kunjungan (`SCR-08`):**
+   - Pada setiap kartu kunjungan berstatus **`SCHEDULED`** (terutama di **Jadwal & Riwayat Kunjungan `SCR-08`**, dan konsisten pada kartu kunjungan terdekat bila disediakan pintasan), disediakan **tombol Play (`▶` / "Mulai Konsultasi")**.
+   - Menekan tombol Play **tidak langsung melompat** ke layar konsultasi, melainkan memunculkan **Dialog Konfirmasi** (*"Masuk ke Mode Konsultasi untuk kunjungan [Judul]? Tampilan akan berfokus pada daftar pertanyaan Anda satu per satu dan menjaga layar tetap menyala."* → `[Batal]` / `[Mulai Sekarang]`).
+
+### 33.2 Pembagian Tegas & Pengurutan 3 Sub-Bagian Detail Kunjungan (`DEC-040`)
+
+Detail Kunjungan (`SCR-04`) tetap menggunakan alur kronologis 3 tahap, namun setiap sub-bagian memiliki batas peran dan urutan menu yang bersih tanpa tumpang tindih:
+
+| Tahap | Peran & Konteks | Urutan Menu dari Atas ke Bawah (Tegas & Tidak Berulang) |
+|---|---|---|
+| **1. Persiapan** | Dipakai **sebelum** hari/jam kontrol | 1. **Status Pengingat / Alarm** kunjungan ini.<br>2. **Daftar Pertanyaan Persiapan** (diurutkan Prioritas paling atas) beserta lampiran persiapan (mis. foto hasil lab/rujukan).<br>3. **Aksi Persiapan:** tombol *Tambah / Kelola Pertanyaan* (dengan template terbuka) → CTA bawah *Lanjut ke Tahap 2: Saat Kontrol*. *(Tidak menampilkan checkbox "Sudah Dibahas" maupun input jawaban).* |
+| **2. Saat Kontrol** | Dipakai **di dalam ruang periksa** | 1. **Daftar Cek Pertanyaan Aktif:** checkbox *"Sudah Dibahas"* per item.<br>2. **Catatan Jawaban & Bukti Langsung (*Inline*):** field *"Jawaban yang Anda catat"* + lampiran Foto/VN per pertanyaan.<br>3. **Aksi Saat Kontrol:** tombol ringkas *+ Tambah Pertanyaan Mendadak* → CTA navigasi antar-tahap. *(Tanpa banner Mode Konsultasi Fokus yang berulang).* |
+| **3. Hasil & Aksi** | Dipakai **sesudah keluar ruang periksa** | 1. **Ringkasan & Catatan Hasil** (*Ringkasan Pembicaraan*, *Arahan Nakes*, *Catatan Tambahan* + Galeri Foto & Player VN Catatan Tambahan).<br>2. **Tindak Lanjut Kunjungan Ini** (daftar tindak lanjut + tombol *Inisiasi Kunjungan Baru* dari tindak lanjut).<br>3. **Tindakan Akhir Terurut:** *Tandai Kunjungan Selesai* → *Bagikan Ringkasan / Ekspor PDF* → *Bawa Pertanyaan Belum Terjawab ke Kunjungan Berikutnya*. |
+
+### 33.3 Pengurutan & Highlight Merah di Jadwal & Riwayat Kunjungan (`SCR-08`, `DEC-041`)
+
+Agar pasien selalu langsung melihat jadwal yang paling kritis di baris teratas (bukan tertimbun jadwal yang masih berminggu-minggu lagi):
+
+1. **Kelompok 1 — Terlewat (`isPastDue == true`, Status `SCHEDULED` & waktu < sekarang) → PALING ATAS:**
+   - Diurutkan agar tampil **paling atas** ketika melihat tab/filter `Semua` atau `Terjadwal`.
+   - **Highlight Merah Tegas (memenuhi NFR-009):** Kartu memakai aksen tepi/strip **merah** (`error` / latar `errorContainer` lembut), ikon peringatan, serta badge teks eksplisit **"Terlewat • Perlu Diperbarui"** agar pengguna langsung sadar perlu menandai selesai, menjadwalkan ulang, atau membatalkan.
+2. **Kelompok 2 — Terjadwal Terdekat (`SCHEDULED` mendatang) → URUTAN KEDUA:**
+   - Diurutkan **menaik (`appointmentAt ASC`)**, sehingga kontrol **hari ini / besok** selalu di atas kontrol minggu/bulan depan.
+   - Menampilkan badge hitung mundur singkat dan **tombol Play (`▶ Mulai Konsultasi`) + dialog konfirmasi**.
+3. **Kelompok 3 — Selesai & Dibatalkan (`COMPLETED` / `CANCELLED`) → URUTAN BAWAH:**
+   - Diurutkan **menurun (`appointmentAt DESC`)**, menampilkan riwayat terbaru di atas riwayat yang lebih lama.
+
+### 33.4 Isolasi Tindak Lanjut per Kunjungan & Halaman Khusus Tindak Lanjut (`SCR-21`, `DEC-042`)
+
+1. **Tidak Ada Daftar Tindak Lanjut Campuran di Beranda:**
+   - Daftar *"Tindak Lanjut Prioritas"* global di Beranda (`SCR-02`) **dihapus** agar Beranda tidak terasa bertumpuk dan konteks tiap tindak lanjut tetap melekat pada kunjungannya.
+   - Pengelolaan tindak lanjut tetap hidup **di dalam tiap kunjungan** (`SCR-04` Tahap 3 & `SCR-07`).
+2. **Halaman Khusus Tindak Lanjut (`SCR-21` — `AllFollowUpsRoute`):**
+   - Menyediakan halaman khusus yang dikelompokkan rapi **per kunjungan sumbernya** (menampilkan header nama & tanggal kunjungan asal, diikuti daftar tindak lanjutnya).
+   - **Inisiasi Kunjungan Baru Langsung dari Tindak Lanjut:**
+     - Pada setiap item tindak lanjut yang belum selesai (baik di `SCR-21` maupun di `SCR-04` Tahap 3 / `SCR-07`), tersedia tombol **"Jadwalkan Kunjungan"** / **"Buat Kunjungan Baru"**.
+     - Saat ditekan, aplikasi langsung menavigasi ke **Form Tambah Kunjungan (`SCR-03`)** dengan data awal (*pre-filled*) yang cerdas:
+       - **Judul / Alasan Kunjungan** otomatis diisi dari teks tindak lanjut (dan/atau nama fasilitas/dokter kunjungan sebelumnya bila tersedia),
+       - **Tanggal Kunjungan** otomatis diarahkan ke tanggal tenggat (`dueDate`) tindak lanjut bila ada.
+     - Pengguna tinggal memeriksa atau menyesuaikan jam/detail lalu menekan **Simpan** untuk menciptakan jadwal kontrol baru.
+
+### 33.5 Standar Desain UI "Anti-Slop AI" (Wajib untuk Implementasi Android & iOS)
+
+Seluruh layar yang diperbarui wajib menghindari ciri desain template AI generik (*AI UI slop*):
+1. **Tanpa Emoji Dekoratif & Tanpa Warna Pelangi:** Tidak menggunakan emoji di judul, tombol, atau badge; gunakan ikon vektor Material 3 yang seragam dan presisi.
+2. **Hindari Kartu Bertumpuk (*Card-in-Card*) & Duplikasi Metrik:** Maksimal 1 level elevasi/border per kartu (`1.dp` border halus di atas surface datar `PorcelainMint`/`#0D1518`); angka statistik yang sama tidak boleh diulang di 2–3 bagian dalam satu layar.
+3. **Hierarki Tipografi & Whitespace Disiplin:** Maksimal 2 level penekanan teks per kartu (Judul tegas + Metadata netral), padding/spasi konsisten (`8/12/16/24 dp`), dan hanya **1 aksi primer** yang menonjol per area agar alur mata pengguna langsung jelas.
+4. **Warna Bermakna Secara Semantik:** Brand Teal (`#0B6E72`) dipakai sebagai jangkar utama secara hemat; warna **Merah** (`error`/`errorContainer`) dikhususkan untuk jadwal **Terlewat**, **Terlambat**, dan aksi destruktif agar sinyal peringatan benar-benar efektif.
+
+### 33.6 Functional Requirements & Acceptance Criteria Tambahan (v3.1)
+
+| ID | Requirement / Criteria | Pri | Terkait |
+|---|---|---:|---|
+| **FR-083** | Entry point `ConsultationModeScreen` (`SCR-16`) dipicu melalui tombol Play (`▶ Mulai Konsultasi`) dengan **dialog konfirmasi** pada kartu `SCHEDULED` di `SCR-08` (dan tidak lagi ditampilkan sebagai kartu promo berulang di Detail Tahap 2). | P0 | DEC-039 |
+| **FR-084** | Penataan ulang isi & urutan 3 sub-bagian Detail Kunjungan (`SCR-04`) sehingga Tahap 1 (*Persiapan*), Tahap 2 (*Saat Kontrol*), dan Tahap 3 (*Hasil & Aksi*) tidak duplikatif. | P0 | DEC-040 |
+| **FR-085** | `SCR-08` (`HistoryViewModel` & `HistoryScreen`) mengurutkan **Terlewat (`isPastDue`) paling atas dengan highlight merah tegas**, diikuti **Terjadwal terdekat (`appointmentAt ASC`)**, lalu **Selesai/Dibatalkan (`appointmentAt DESC`)**. | P0 | DEC-041 |
+| **FR-086** | Menghapus section daftar tindak lanjut campuran dari Beranda (`SCR-02`); tindak lanjut berada di dalam masing-masing kunjungan (`SCR-04` Tahap 3 / `SCR-07`). | P1 | DEC-042 |
+| **FR-087** | Menyediakan **Halaman Khusus Tindak Lanjut (`SCR-21`)** yang mengelompokkan tindak lanjut per kunjungan asalnya dan mendukung checklist penyelesaian maupun navigasi ke kunjungan terkait. | P1 | DEC-042 |
+| **FR-088** | Aksi **"Buat Kunjungan Baru"** pada item tindak lanjut (di `SCR-21`, `SCR-07`, & `SCR-04` Tahap 3) membuka `SCR-03` (`ConsultationFormRoute`) dengan judul/alasan, fasilitas/nakes asal, dan tanggal target yang terisi otomatis (*pre-filled*). | P0 | DEC-042 |
+
+| AC | Given | When | Then |
+|---|---|---|---|
+| **AC-51** | Pengguna berada di `SCR-08` dengan 1 kunjungan terlewat (`isPastDue`), 1 kunjungan besok, 1 kunjungan bulan depan, dan 1 selesai | Pengguna membuka Jadwal & Riwayat Kunjungan | Kunjungan terlewat tampil di baris #1 dengan highlight merah + label teks; kunjungan besok di baris #2; bulan depan di #3; kunjungan selesai di #4 |
+| **AC-52** | Pengguna melihat kartu kunjungan `SCHEDULED` di `SCR-08` | Menekan tombol Play (`▶`) | Muncul dialog konfirmasi masuk ke Mode Konsultasi; menekan **Batal** tetap di `SCR-08`, menekan **Mulai** membuka `SCR-16` |
+| **AC-53** | Pengguna berada di `SCR-04` | Berpindah antar-tahap 1, 2, dan 3 | Tahap 1 hanya persiapan & alarm; Tahap 2 hanya diskusi, jawaban, & media tanpa banner Mode Konsultasi berulang; Tahap 3 catatan hasil, galeri tambahan, tindak lanjut, & tindakan akhir |
+| **AC-54** | Pengguna membuka Beranda (`SCR-02`) | Mengamati tata letak layar | Tidak ada daftar tindak lanjut global acak di Beranda; terdapat akses terarah ke Kunjungan Terdekat, Jadwal, dan Halaman Khusus Tindak Lanjut (`SCR-21`) |
+| **AC-55** | Pengguna membuka `SCR-21` atau Tahap 3 `SCR-04` dengan tindak lanjut *"Kontrol ulang lab"* | Menekan aksi **"Buat Kunjungan Baru"** pada item tersebut | Terbuka `SCR-03` dengan field judul/keluhan/tanggal sudah terisi awal dari tindak lanjut dan siap disimpan menjadi jadwal baru |
+
+---
+
+## 34. Pembaruan Perencanaan v3.2 (Unifikasi Ruang Kerja, Mode Konsultasi 3 Tahap, & Pembersihan Anti-Slop)
+
+### 34.1 Satu Ruang Kerja Kunjungan (`ConsultationWorkspace`, `DEC-044`)
+- Layar **Tambah Kunjungan** dan **Detail Kunjungan** disatukan dalam satu tampilan 3-Tahap identik:
+  1. **Tahap 1 — Persiapan:** berisi formulir lengkap data kunjungan (`Judul`, `Deskripsi Kunjungan`, `Fasilitas`, `Tenaga Kesehatan`, `Tanggal`, `Waktu`) dan 1 baris status pengingat. Pada kunjungan baru, menekan *Lanjut ke Tahap 2* (atau tab Tahap 2) memvalidasi & menyimpan kunjungan lalu membuka Tahap 2 di layar yang sama. Pada kunjungan lama, field langsung dapat diedit dengan tombol *Simpan Perubahan* kontekstual.
+  2. **Tahap 2 — Saat Kontrol:** fokus pada daftar pertanyaan (mempertahankan bottom sheet tambah/ubah, chip pembuka `Apa/Bagaimana/Mengapa`, petunjuk pertanyaan tertutup, katalog 20 saran terbuka, prioritas maks 3, lampiran Foto/VN), checkbox **Terjawab**, jawaban inline, serta aksi **Simpan ke Tindak Lanjut**.
+  3. **Tahap 3 — Hasil & Aksi:** catatan hasil + lampiran tambahan, tindak lanjut kunjungan (+ *Buat Kunjungan Baru*), dan tindakan penutup.
+
+### 34.2 Aturan "Terjawab", "Simpan ke Tindak Lanjut", & Prefill Otomatis (`DEC-045`, `DEC-046`)
+- Pindah dari Tahap 2 ke Tahap 3 saat ada pertanyaan belum terjawab & belum ditindaklanjuti memunculkan dialog konfirmasi (*Tinjau*, *Simpan ke Tindak Lanjut*, *Tetap Lanjut*).
+- **Simpan ke Tindak Lanjut** (tersedia di Tahap 2, Mode Konsultasi, & dialog pengingat) menawarkan chip alasan cepat opsional (`Perlu hasil lab`, `Perlu pemeriksaan`, `Tunggu keputusan dokter`, `Tanya di kunjungan berikutnya`), membuat item tindak lanjut otomatis, menandai pertanyaan dengan label **Ditindaklanjuti** (`isDiscussed = true`, awalan `Ditindaklanjuti` tanpa migrasi DB), dan menyediakan aksi **Urungkan** (±2 dtk).
+- **Buat Kunjungan Baru** dari tindak lanjut membuka `ConsultationWorkspace` baru (Tahap 1) dengan *Deskripsi Kunjungan* otomatis `"Rencana Tindak Lanjut dari Kunjungan {Judul sebelumnya}"` (+ daftar tindak lanjut terbuka maks 3 baris), judul, faskes, dokter, tanggal tenggat, jam kunjungan sebelumnya, serta membawa otomatis pertanyaan yang ditindaklanjuti & belum terjawab ke Tahap 2 saat Tahap 1 disimpan.
+
+### 34.3 Mode Konsultasi Fokus 3 Tahap (`DEC-047`)
+- Tetap dibuka melalui tombol Play (`▶ Mulai`) + konfirmasi di Jadwal & Riwayat Kunjungan dengan layar tetap menyala (`FLAG_KEEP_SCREEN_ON`).
+- Mencakup 3 tahap fokus secara utuh: (1) **Persiapan** baca-cepat, (2) **Saat Kontrol** satu pertanyaan per layar + tombol **Terjawab**, **Simpan ke Tindak Lanjut**, jawaban, Foto/VN, dan **+ Pertanyaan**, (3) **Hasil & Aksi** inline (catatan hasil, tindak lanjut, **Buat Kunjungan Baru**, **Selesai Konsultasi**).
+
+### 34.4 Pembersihan Anti-Slop UI, Teks, Umpan Balik, & Logo Vektor (`DEC-048`, `DEC-049`)
+- Simpan jawaban mengganti tombol menjadi `✓ Tersimpan` (~1,2 dtk) tanpa snackbar; snackbar/banner lain dibatasi ≤ 2 dtk.
+- Menghapus skor fiktif *"Kesiapan %"* dan grid bento 4 kotak warna-warni di Beranda; menggantinya dengan kartu datar bergaris tipis + fakta ringkas (`N pertanyaan · Pengingat aktif`) + daftar aksi 1 kolom monokrom.
+- Menghilangkan kartu-dalam-kartu (`ElevatedCard` + `Surface`), banner gradien di layar Auth, dan label teknis server (`Supabase`).
+- Memangkas subjudul/banner/empty state menjadi ≤ 1 kalimat (≤ 12 kata) tanpa menghapus peringatan keselamatan medis/privasi wajib.
+- Logo aplikasi diganti menjadi vektor datar 2 warna **Gelembung Centang** (`#0B6E72` + `#FFFFFF`) dengan *monochrome layer* Android 13+, mipmap, splash datar, dan seluruh ukuran iOS `AppIcon`.
+
+### 34.5 Functional Requirements & Acceptance Criteria (v3.2)
+
+| ID | Requirement | Pri | Terkait |
+|---|---|---:|---|
+| **FR-089** | `ConsultationWorkspace` menyatukan Tambah & Detail Kunjungan dalam 3 tahap (*Persiapan* = data kunjungan, *Saat Kontrol* = daftar pertanyaan lengkap dengan sheet & katalog saran, *Hasil & Aksi*). | P0 | DEC-044 |
+| **FR-090** | Pindah Tahap 2 → Tahap 3 saat ada pertanyaan belum terjawab memunculkan dialog (*Tinjau*, *Simpan ke Tindak Lanjut*, *Tetap Lanjut*). | P0 | DEC-045 |
+| **FR-091** | Aksi *Simpan ke Tindak Lanjut* per pertanyaan (di Tahap 2 & Mode Konsultasi) membuat tindak lanjut otomatis, menandai pertanyaan *Ditindaklanjuti* tanpa migrasi DB, dan bisa diurungkan. | P0 | DEC-045 |
+| **FR-092** | *Buat Kunjungan Baru* dari tindak lanjut mengisi otomatis *Deskripsi Kunjungan* `"Rencana Tindak Lanjut dari Kunjungan {Judul}"`, judul, faskes, dokter, tanggal, jam, serta menyalin pertanyaan tertunda saat Tahap 1 disimpan. | P0 | DEC-046 |
+| **FR-093** | Mode Konsultasi (`SCR-16`) menyediakan 3 tahap fokus penuh dengan catatan hasil & tindak lanjut inline tanpa keluar layar. | P0 | DEC-047 |
+| **FR-094** | Simpan jawaban tidak memicu snackbar 4 dtk (memakai state tombol `✓ Tersimpan`); snackbar lain ≤ 2 dtk; UI Beranda, Auth, kartu, & teks bebas *AI slop*. | P1 | DEC-048 |
+| **FR-095** | Ikon aplikasi & splash menggunakan vektor datar 2 warna *Gelembung Centang* untuk Android (termasuk *monochrome layer*) dan iOS `AppIcon`. | P1 | DEC-049 |
+
+| AC | Given | When | Then |
+|---|---|---|---|
+| **AC-56** | Pengguna menekan *Tambah Kunjungan* | Mengisi Judul, Deskripsi, & Jadwal di Tahap 1 lalu menekan *Lanjut ke Tahap 2* | Kunjungan tersimpan dan layar langsung beralih ke Tahap 2 (*Saat Kontrol*) tanpa berpindah layar |
+| **AC-57** | Pengguna berada di Tahap 2 dengan 1 pertanyaan belum terjawab | Menekan *Lanjut ke Tahap 3* | Muncul dialog pengingat dengan pilihan *Tinjau*, *Simpan ke Tindak Lanjut*, dan *Tetap Lanjut* |
+| **AC-58** | Pengguna menekan *Simpan ke Tindak Lanjut* pada pertanyaan di Mode Konsultasi atau Tahap 2 | Memilih alasan atau langsung simpan | Item tindak lanjut baru tercipta, pertanyaan berlabel *Ditindaklanjuti*, dan tidak lagi dihitung belum terjawab |
+| **AC-59** | Pengguna menekan *Buat Kunjungan Baru* dari Tahap 3 / Pusat Tindak Lanjut | Form Tahap 1 terbuka lalu disimpan | Deskripsi otomatis memuat `"Rencana Tindak Lanjut dari Kunjungan {Judul}"`, faskes/dokter/jam tersalin, dan pertanyaan tertunda ikut terbawa ke Tahap 2 |
+| **AC-60** | Pengguna berada di Mode Konsultasi | Menyelesaikan pertanyaan lalu lanjut ke Tahap 3 | Catatan hasil & tindak lanjut dapat diisi langsung di dalam Mode Konsultasi hingga menekan *Selesai Konsultasi* |
+| **AC-61** | Pengguna menyimpan jawaban pertanyaan | Menekan *Simpan* | Tombol berubah menjadi `✓ Tersimpan` sebentar (~1,2 dtk) tanpa pop-up snackbar 4 detik |
+| **AC-62** | Pengguna membuka Beranda & peluncur aplikasi | Melihat ikon & tata letak | Logo vektor datar *Gelembung Centang* tajam di Android/iOS; Beranda tidak memiliki skor *Kesiapan %*, grid bento warna-warni, atau paragraf panjang |
+

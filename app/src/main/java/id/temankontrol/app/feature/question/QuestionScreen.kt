@@ -475,7 +475,7 @@ private fun QuestionManageCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QuestionFormBottomSheet(
+fun QuestionFormBottomSheet(
     consultationId: String,
     text: String,
     isPriority: Boolean,
@@ -683,7 +683,7 @@ private fun QuestionFormBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SuggestionCatalogSheet(
+fun SuggestionCatalogSheet(
     selectedCategory: SuggestionCategory,
     suggestions: List<id.temankontrol.app.domain.model.QuestionSuggestion>,
     onSelectCategory: (SuggestionCategory) -> Unit,
@@ -705,7 +705,7 @@ private fun SuggestionCatalogSheet(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Template pertanyaan terbuka agar tenaga kesehatan memberi penjelasan lengkap",
+                text = "Pilih saran pertanyaan terbuka",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

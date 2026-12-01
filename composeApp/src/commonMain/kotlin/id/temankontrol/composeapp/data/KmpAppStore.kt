@@ -382,7 +382,9 @@ class KmpAppStore(
             .filter { it.consultationId == toConsultationId }
             .map { KmpValidation.normalizeDuplicate(it.text) }
             .toMutableSet()
-        val candidates = cur.questions.filter { it.consultationId == fromConsultationId && !it.isDiscussed }
+        val candidates = cur.questions.filter { q ->
+            q.consultationId == fromConsultationId && (!q.isDiscussed || q.answer?.trim()?.startsWith(KMP_DEFERRED_PREFIX) == true)
+        }
         val toAdd = mutableListOf<SyncQuestionDto>()
         candidates.forEach { q ->
             val norm = KmpValidation.normalizeDuplicate(q.text)
@@ -496,6 +498,43 @@ class KmpAppStore(
                 tombstones = cur.tombstones + KmpSyncTombstone(KmpSyncEntityType.FOLLOW_UP, id, now)
             )
         }
+    }
+
+    fun deferQuestionToFollowUp(questionId: String, reason: String?): KmpUndoDeferToken? {
+        val question = _state.value.questions.find { it.id == questionId } ?: return null
+        val cleanReason = reason?.trim().orEmpty()
+        val followUpText = if (cleanReason.isEmpty()) {
+            question.text.trim()
+        } else {
+            "${question.text.trim()} — $cleanReason"
+        }.take(KmpValidation.MAX_FOLLOW_UP)
+
+        val created = saveFollowUp(question.consultationId, null, followUpText, null)
+        val followUpId = (created as? KmpActionOutcome.Ok)?.data ?: return null
+        val deferredAns = if (cleanReason.isEmpty()) KMP_DEFERRED_PREFIX else "$KMP_DEFERRED_PREFIX — $cleanReason"
+        saveQuestionAnswer(question.id, deferredAns)
+        setQuestionDiscussed(question.id, true)
+        return KmpUndoDeferToken(
+            questionId = question.id,
+            followUpId = followUpId,
+            previousDiscussed = question.isDiscussed,
+            previousAnswer = question.answer
+        )
+    }
+
+    fun undoDeferQuestion(token: KmpUndoDeferToken) {
+        deleteFollowUp(token.followUpId)
+        saveQuestionAnswer(token.questionId, token.previousAnswer)
+        setQuestionDiscussed(token.questionId, token.previousDiscussed)
+    }
+
+    fun deferAllUnansweredToFollowUp(consultationId: String, reason: String? = null): Int {
+        val targets = _state.value.questions.filter { it.consultationId == consultationId && !it.isDiscussed }
+        var count = 0
+        targets.forEach { q ->
+            if (deferQuestionToFollowUp(q.id, reason) != null) count++
+        }
+        return count
     }
 
     // --- Attachments ---

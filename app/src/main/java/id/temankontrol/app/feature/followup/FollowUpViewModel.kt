@@ -1,4 +1,4 @@
-﻿package id.temankontrol.app.feature.followup
+package id.temankontrol.app.feature.followup
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -9,6 +9,7 @@ import id.temankontrol.app.core.common.AppResult
 import id.temankontrol.app.domain.model.ConsultationId
 import id.temankontrol.app.domain.model.FollowUpAction
 import id.temankontrol.app.domain.model.FollowUpInput
+import id.temankontrol.app.domain.repository.ConsultationRepository
 import id.temankontrol.app.domain.repository.FollowUpRepository
 import id.temankontrol.app.domain.validation.Validation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,9 @@ import javax.inject.Inject
 
 data class FollowUpUiState(
     val actions: List<FollowUpAction> = emptyList(),
+    val consultationTitle: String? = null,
+    val facilityName: String? = null,
+    val providerName: String? = null,
     val isLoading: Boolean = true,
     val showAddDialog: Boolean = false,
     val editingAction: FollowUpAction? = null,
@@ -32,6 +36,7 @@ data class FollowUpUiState(
 @HiltViewModel
 class FollowUpViewModel @Inject constructor(
     private val followUpRepository: FollowUpRepository,
+    private val consultationRepository: ConsultationRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -43,6 +48,19 @@ class FollowUpViewModel @Inject constructor(
 
     init {
         observeActions()
+        observeConsultation()
+    }
+
+    private fun observeConsultation() {
+        viewModelScope.launch {
+            consultationRepository.observe(consultationId).collect { consultation ->
+                _uiState.value = _uiState.value.copy(
+                    consultationTitle = consultation?.title,
+                    facilityName = consultation?.facilityName,
+                    providerName = consultation?.providerName
+                )
+            }
+        }
     }
 
     private fun observeActions() {

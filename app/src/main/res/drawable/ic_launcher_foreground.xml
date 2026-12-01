@@ -4,11 +4,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Monochrome rounded speech-bubble silhouette for Android 13+ themed icons -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M37,29h34c5.5,0 10,4.5 10,10v25c0,5.5 -4.5,10 -10,10H47l-10,7v-7c-3.9,-0.8 -7,-4.3 -7,-8.5V39c0,-5.5 4.5,-10 7,-10z" />
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M54,60.5c-4.5,-3.6 -10,-8.1 -10,-13.2c0,-3.1 2.4,-5.5 5.4,-5.5c1.8,0 3.5,0.9 4.6,2.3c1.1,-1.4 2.8,-2.3 4.6,-2.3c3,0 5.4,2.4 5.4,5.5C64,52.4 58.5,56.9 54,60.5z" />
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,30 H69 A12,12 0 0,1 81,42 V59 A12,12 0 0,1 69,71 H47.5 L35.2,78.8 Q32.6,80.3 33.4,77.3 L35.4,70.2 A12,12 0 0,1 27,59 V42 A12,12 0 0,1 39,30 Z M43.69,48.81 L49.5,54.62 L64.31,39.81 A3.1,3.1 0 0,1 68.69,44.19 L51.7,61.18 Q49.5,63.38 47.3,61.18 L39.31,53.19 A3.1,3.1 0 0,1 43.69,48.81 Z" />
 </vector>

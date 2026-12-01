@@ -29,6 +29,7 @@ import id.temankontrol.app.ui.theme.StatusWarningLight
 @Composable
 fun FollowUpScreen(
     onNavigateBack: () -> Unit,
+    onCreateConsultationFromFollowUp: (FollowUpAction, String?, String?) -> Unit = { _, _, _ -> },
     viewModel: FollowUpViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,7 +69,10 @@ fun FollowUpScreen(
         onAddClick = viewModel::openAddDialog,
         onEditClick = viewModel::openEditDialog,
         onDeleteClick = { actionToDelete = it },
-        onToggleCompleted = viewModel::toggleCompleted
+        onToggleCompleted = viewModel::toggleCompleted,
+        onCreateConsultation = { action ->
+            onCreateConsultationFromFollowUp(action, uiState.facilityName, uiState.providerName)
+        }
     )
 }
 
@@ -80,7 +84,8 @@ fun FollowUpContent(
     onEditClick: (FollowUpAction) -> Unit,
     onDeleteClick: (FollowUpAction) -> Unit,
     onToggleCompleted: (String, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCreateConsultation: (FollowUpAction) -> Unit = {}
 ) {
     AppScaffold(
         topBar = {
@@ -143,7 +148,8 @@ fun FollowUpContent(
                                 isPastDue = Validation.isDueDatePast(action.dueDate),
                                 onToggleCompleted = { onToggleCompleted(action.id, it) },
                                 onEditClick = { onEditClick(action) },
-                                onDeleteClick = { onDeleteClick(action) }
+                                onDeleteClick = { onDeleteClick(action) },
+                                onCreateConsultation = { onCreateConsultation(action) }
                             )
                         }
                     }
@@ -181,29 +187,22 @@ private fun FollowUpActionCard(
     isPastDue: Boolean,
     onToggleCompleted: (Boolean) -> Unit,
     onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    onCreateConsultation: (() -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    ElevatedCard(
+    Surface(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (action.isCompleted) {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (action.isCompleted) 0.dp else 2.dp),
+        color = if (action.isCompleted) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            ChecklistItem(
+        ChecklistItem(
                 title = action.text,
                 checked = action.isCompleted,
                 onCheckedChange = onToggleCompleted,
@@ -222,6 +221,16 @@ private fun FollowUpActionCard(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false }
                         ) {
+                            if (onCreateConsultation != null && !action.isCompleted) {
+                                DropdownMenuItem(
+                                    text = { Text("Buat Kunjungan Baru") },
+                                    leadingIcon = { Icon(Icons.Default.AddCircleOutline, contentDescription = null) },
+                                    onClick = {
+                                        showMenu = false
+                                        onCreateConsultation()
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Ubah") },
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
@@ -248,7 +257,6 @@ private fun FollowUpActionCard(
                     }
                 }
             )
-        }
     }
 }
 

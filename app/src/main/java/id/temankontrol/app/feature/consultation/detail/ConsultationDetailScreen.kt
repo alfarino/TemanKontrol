@@ -32,6 +32,7 @@ import id.temankontrol.app.domain.model.Attachment
 import id.temankontrol.app.domain.model.AttachmentKind
 import id.temankontrol.app.domain.model.AttachmentTarget
 import id.temankontrol.app.domain.model.ConsultationStatus
+import id.temankontrol.app.domain.model.FollowUpAction
 import id.temankontrol.app.domain.model.Question
 import id.temankontrol.app.domain.validation.Validation
 import kotlinx.coroutines.launch
@@ -45,8 +46,9 @@ fun ConsultationDetailScreen(
     onNavigateToQuestions: (String) -> Unit,
     onNavigateToNotes: (String) -> Unit,
     onNavigateToFollowUps: (String) -> Unit,
-    onNavigateToConsultationMode: (String) -> Unit,
     onNavigateToSummary: (String) -> Unit,
+    onCreateConsultationFromFollowUp: (FollowUpAction, String?, String?) -> Unit = { _, _, _ -> },
+    onNavigateToConsultationMode: (String) -> Unit = {},
     viewModel: ConsultationDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -118,7 +120,10 @@ fun ConsultationDetailScreen(
         onManageQuestionsClick = { onNavigateToQuestions(viewModel.consultationIdString) },
         onManageNotesClick = { onNavigateToNotes(viewModel.consultationIdString) },
         onManageFollowUpsClick = { onNavigateToFollowUps(viewModel.consultationIdString) },
-        onStartConsultationMode = { onNavigateToConsultationMode(viewModel.consultationIdString) },
+        onCreateConsultationFromFollowUp = { action ->
+            val consult = uiState.consultation
+            onCreateConsultationFromFollowUp(action, consult?.facilityName, consult?.providerName)
+        },
         onOpenSummary = { onNavigateToSummary(viewModel.consultationIdString) },
         onOpenCarryOver = { showCarryOverDialog = true },
         onSetStatus = { status ->
@@ -166,7 +171,7 @@ fun ConsultationDetailContent(
     onManageQuestionsClick: () -> Unit,
     onManageNotesClick: () -> Unit,
     onManageFollowUpsClick: () -> Unit,
-    onStartConsultationMode: () -> Unit,
+    onCreateConsultationFromFollowUp: (FollowUpAction) -> Unit = {},
     onOpenSummary: () -> Unit,
     onOpenCarryOver: () -> Unit,
     onSetStatus: (ConsultationStatus) -> Unit,
@@ -180,7 +185,8 @@ fun ConsultationDetailContent(
     onAddNotePhoto: (String?, String?) -> Unit = { _, _ -> },
     onAddNoteVoice: (Long, String?, String?) -> Unit = { _, _, _ -> },
     onDeleteAttachment: (Attachment) -> Unit = {},
-    onUpdateAttachmentCaption: (String, String?) -> Unit = { _, _ -> }
+    onUpdateAttachmentCaption: (String, String?) -> Unit = { _, _ -> },
+    @Suppress("UNUSED_PARAMETER") onStartConsultationMode: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -329,7 +335,6 @@ fun ConsultationDetailContent(
                         1 -> StepTwoInRoomSection(
                             uiState = uiState,
                             consultationId = consultationId,
-                            onStartConsultationMode = onStartConsultationMode,
                             onManageQuestionsClick = onManageQuestionsClick,
                             onToggleQuestion = onToggleQuestion,
                             onSaveInlineAnswer = onSaveInlineAnswer,
@@ -347,6 +352,7 @@ fun ConsultationDetailContent(
                             onManageNotesClick = onManageNotesClick,
                             onManageFollowUpsClick = onManageFollowUpsClick,
                             onToggleFollowUp = onToggleFollowUp,
+                            onCreateConsultationFromFollowUp = onCreateConsultationFromFollowUp,
                             onAddNotePhoto = onAddNotePhoto,
                             onAddNoteVoice = onAddNoteVoice,
                             onDeleteAttachment = onDeleteAttachment,
@@ -778,7 +784,6 @@ private fun StepOnePreparationSection(
 private fun StepTwoInRoomSection(
     uiState: ConsultationDetailUiState,
     consultationId: String,
-    onStartConsultationMode: () -> Unit,
     onManageQuestionsClick: () -> Unit,
     onToggleQuestion: (String, Boolean) -> Unit,
     onSaveInlineAnswer: (String, String?) -> Unit,
@@ -790,61 +795,16 @@ private fun StepTwoInRoomSection(
     onNextStep: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Focus Consultation Mode Hero Card
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Visibility,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Mode Konsultasi Fokus",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                Text(
-                    text = "Cocok dipakai di ruang periksa: tampilkan satu pertanyaan berukuran besar sekaligus agar mudah dibaca bersama tenaga kesehatan.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Button(
-                    onClick = if (uiState.questions.isNotEmpty()) onStartConsultationMode else onManageQuestionsClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (uiState.questions.isNotEmpty()) {
-                            "Buka Layar Fokus (${uiState.questions.size} Pertanyaan)"
-                        } else {
-                            "Tambah Pertanyaan Terlebih Dahulu"
-                        },
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
         // Inline Question Discussion, Answer Recording & Per-Question Attachments
         SectionCard(
-            title = "Cek & Catat Jawaban Cepat (${uiState.questions.count { it.isDiscussed }}/${uiState.questions.size})",
+            title = "Checklist & Catat Jawaban (${uiState.questions.count { it.isDiscussed }}/${uiState.questions.size})",
             action = {
-                TextButton(onClick = onManageQuestionsClick) {
+                FilledTonalButton(
+                    onClick = onManageQuestionsClick,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text("Kelola")
                 }
             }
@@ -855,8 +815,23 @@ private fun StepTwoInRoomSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = onManageQuestionsClick,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Tambah Pertanyaan Sekarang")
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Tandai pertanyaan yang sudah dibahas, lalu catat jawaban atau lampirkan foto & rekaman suara langsung per poin.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     uiState.questions.forEach { q ->
                         val qAttachments = uiState.attachmentsByQuestion[q.id].orEmpty()
                         InlineQuestionAnswerCard(
@@ -1081,6 +1056,7 @@ private fun StepThreePostVisitSection(
     onManageNotesClick: () -> Unit,
     onManageFollowUpsClick: () -> Unit,
     onToggleFollowUp: (String, Boolean) -> Unit,
+    onCreateConsultationFromFollowUp: (FollowUpAction) -> Unit,
     onAddNotePhoto: (String?, String?) -> Unit,
     onAddNoteVoice: (Long, String?, String?) -> Unit,
     onDeleteAttachment: (Attachment) -> Unit,
@@ -1179,18 +1155,45 @@ private fun StepThreePostVisitSection(
                     Text("Tambah Rencana Tindak Lanjut")
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     uiState.followUps.forEach { action ->
                         val isPast = Validation.isDueDatePast(action.dueDate)
-                        ChecklistItem(
-                            title = action.text,
-                            checked = action.isCompleted,
-                            onCheckedChange = { checked ->
-                                onToggleFollowUp(action.id, checked)
-                            },
-                            dueDate = action.dueDate,
-                            isPastDue = isPast
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ChecklistItem(
+                                title = action.text,
+                                checked = action.isCompleted,
+                                onCheckedChange = { checked ->
+                                    onToggleFollowUp(action.id, checked)
+                                },
+                                dueDate = action.dueDate,
+                                isPastDue = isPast
+                            )
+                            if (!action.isCompleted) {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onCreateConsultationFromFollowUp(action) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(34.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AddCircleOutline,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Buat Kunjungan Baru",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

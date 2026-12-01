@@ -74,7 +74,7 @@ fun SummaryPreviewScreen(
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "Bagikan Ringkasan PDF"))
                 }.onFailure {
-                    snackbarHostState.showSnackbar("Gagal membuat berkas PDF ringkasan.")
+                    snackbarHostState.showBriefSnackbar("Gagal membuat berkas PDF.")
                 }
             }
         }
@@ -191,7 +191,7 @@ fun SummaryPreviewContent(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ringkasan PDF/teks berisi seluruh catatan tertulis; foto & rekaman suara (VN) tetap tersimpan privat di perangkat/akun Anda.",
+                        text = "Foto & rekaman suara tetap privat dan tidak ikut diekspor.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )

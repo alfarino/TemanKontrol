@@ -6,8 +6,11 @@ import id.temankontrol.composeapp.data.SupabaseKmpApiClient
 import id.temankontrol.composeapp.di.MultiplatformApiGateway
 import id.temankontrol.composeapp.domain.KmpDateUtils
 import id.temankontrol.composeapp.domain.KmpValidation
+import id.temankontrol.composeapp.domain.buildKmpFollowUpDescription
+import id.temankontrol.composeapp.domain.buildKmpFollowUpTitle
 import id.temankontrol.composeapp.platform.PickedMediaFile
 import id.temankontrol.composeapp.platform.PlatformLocalStore
+import id.temankontrol.composeapp.ui.sortKmpConsultationsForHistory
 import id.temankontrol.composeapp.platform.createPlatformBiometricAuth
 import id.temankontrol.composeapp.platform.createPlatformMediaAdapter
 import id.temankontrol.composeapp.platform.createPlatformPdfExporter
@@ -238,5 +241,90 @@ class ComposeAppMultiplatformTest {
         assertTrue(store.login("b@test.id", "Rahasia123!") is KmpActionOutcome.Ok)
         assertEquals(setOf("c-b-cloud"), store.state.value.consultations.map { it.id }.toSet())
         assertFalse(cloudB.containsKey(cId))
+    }
+
+    @Test
+    fun kmpHistorySmartOrdering_putsPastDueTop_thenNearestUpcoming_thenHistoryDesc() {
+        val now = 2_000_000_000_000L
+        val items = listOf(
+            SyncConsultationDto(
+                id = "done-old",
+                title = "Selesai Lama",
+                appointmentAtMillis = now - 500_000_000L,
+                reason = "Kontrol",
+                status = "COMPLETED",
+                createdAtMillis = now,
+                updatedAtMillis = now
+            ),
+            SyncConsultationDto(
+                id = "upcoming-far",
+                title = "Bulan Depan",
+                appointmentAtMillis = now + 2_500_000_000L,
+                reason = "Kontrol",
+                status = "SCHEDULED",
+                createdAtMillis = now,
+                updatedAtMillis = now
+            ),
+            SyncConsultationDto(
+                id = "upcoming-near",
+                title = "Besok",
+                appointmentAtMillis = now + 86_400_000L,
+                reason = "Kontrol",
+                status = "SCHEDULED",
+                createdAtMillis = now,
+                updatedAtMillis = now
+            ),
+            SyncConsultationDto(
+                id = "done-new",
+                title = "Selesai Baru",
+                appointmentAtMillis = now - 100_000_000L,
+                reason = "Kontrol",
+                status = "COMPLETED",
+                createdAtMillis = now,
+                updatedAtMillis = now
+            ),
+            SyncConsultationDto(
+                id = "past-due",
+                title = "Terlewat",
+                appointmentAtMillis = now - 3_600_000L,
+                reason = "Kontrol",
+                status = "SCHEDULED",
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+        )
+
+        val sortedIds = sortKmpConsultationsForHistory(items, nowMillis = now).map { it.id }
+        assertEquals(listOf("past-due", "upcoming-near", "upcoming-far", "done-new", "done-old"), sortedIds)
+    }
+
+    @Test
+    fun kmpV32_deferQuestion_undo_andFollowUpDescriptionPrefill_workCleanly() {
+        val localStore = InMemoryKmpStore()
+        val store = KmpAppStore(localStore = localStore, autoStartSyncLoop = false)
+        val ts = KmpDateUtils.fromLocalParts(2026, 12, 15, 10, 0)
+
+        val srcId = (store.saveConsultation(null, "Kontrol Ginjal", ts, "Cek awal", "RS Unand", "dr. Ani") as KmpActionOutcome.Ok).data
+        val q1 = (store.saveQuestion(srcId, null, "Bagaimana hasil kreatinin saya?", true, null) as KmpActionOutcome.Ok).data
+        val q2 = (store.saveQuestion(srcId, null, "Apa pantangan makan saya?", false, null) as KmpActionOutcome.Ok).data
+
+        val token = store.deferQuestionToFollowUp(q1, "Perlu hasil lab")
+        assertNotNull(token)
+        assertEquals(1, store.state.value.followUps.size)
+        assertTrue(store.state.value.questions.first { it.id == q1 }.isDiscussed)
+        assertTrue(store.state.value.questions.first { it.id == q1 }.answer!!.startsWith("Ditindaklanjuti"))
+
+        // Auto-carry-over carries BOTH unanswered (q2) and deferred (q1) questions
+        val nextId = (store.saveConsultation(null, buildKmpFollowUpTitle("Kontrol Ginjal"), ts + 86_400_000L, buildKmpFollowUpDescription("Kontrol Ginjal", store.state.value.followUps.map { it.text }), "RS Unand", "dr. Ani") as KmpActionOutcome.Ok).data
+        val desc = store.state.value.consultations.first { it.id == nextId }.reason
+        assertTrue(desc.startsWith("Rencana Tindak Lanjut dari Kunjungan Kontrol Ginjal"))
+        val moved = store.carryOverUnfinishedQuestions(srcId, nextId)
+        assertEquals(2, moved)
+
+        // Undo defer removes follow-up and restores q1
+        store.undoDeferQuestion(token!!)
+        assertTrue(store.state.value.followUps.isEmpty())
+        assertFalse(store.state.value.questions.first { it.id == q1 }.isDiscussed)
+        assertNotNull(q2)
     }
 }

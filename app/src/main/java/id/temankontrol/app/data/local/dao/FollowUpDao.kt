@@ -2,6 +2,7 @@ package id.temankontrol.app.data.local.dao
 
 import androidx.room.*
 import id.temankontrol.app.data.local.entity.FollowUpActionEntity
+import id.temankontrol.app.data.local.entity.FollowUpWithConsultationTuple
 import id.temankontrol.app.data.local.entity.OpenFollowUpTuple
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,18 @@ interface FollowUpDao {
         LIMIT :limit
     """)
     fun observeOpen(todayEpochDay: Long, limit: Int): Flow<List<OpenFollowUpTuple>>
+
+    @Query("""
+        SELECT f.*, c.title AS consultationTitle, c.appointment_at AS consultationAppointmentAt,
+               c.facility_name AS facilityName, c.provider_name AS providerName
+        FROM follow_up_actions f
+        INNER JOIN consultations c ON f.consultation_id = c.id
+        ORDER BY f.is_completed ASC,
+                 CASE WHEN f.due_date IS NULL THEN 1 ELSE 0 END ASC,
+                 f.due_date ASC,
+                 c.appointment_at DESC
+    """)
+    fun observeAllWithConsultation(): Flow<List<FollowUpWithConsultationTuple>>
 
     @Query("SELECT * FROM follow_up_actions WHERE id = :id")
     suspend fun getById(id: String): FollowUpActionEntity?

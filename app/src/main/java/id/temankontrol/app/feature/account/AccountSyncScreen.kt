@@ -1,5 +1,6 @@
 package id.temankontrol.app.feature.account
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -139,98 +140,84 @@ fun AccountSyncContent(
                         )
                     }
                 }
-                Card(
-                    shape = RoundedCornerShape(20.dp),
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                            .padding(20.dp),
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Anda Menggunakan Mode Lokal",
-                            style = MaterialTheme.typography.titleLarge,
+                            text = "Mode Lokal",
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Masuk atau daftar akun cloud untuk mencadangkan otomatis seluruh catatan, pertanyaan, foto, dan rekaman suara Anda agar pulih saat ganti HP atau pindah ke iPhone.",
+                            text = "Masuk akun agar catatan aman saat ganti HP.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.92f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Button(
                             onClick = onNavigateToLogin,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White,
-                                contentColor = gradientStart
-                            ),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Masuk / Daftar Akun", fontWeight = FontWeight.Bold)
+                            Text("Masuk / Daftar Akun", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             } else {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                            .padding(20.dp),
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.22f))
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.VerifiedUser,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(40.dp)
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = session.displayName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = session.email,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.9f)
-                                )
-                                Text(
-                                    text = "Cloud Sync: Supabase",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.78f)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
 
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
 
                         val syncTimeText = session.lastSyncAtMillis?.let {
-                            "Tersinkron terakhir: ${DateUtils.formatRelativeDateTime(Instant.ofEpochMilli(it))}"
-                        } ?: "Belum pernah disinkronkan pada perangkat ini"
+                            "Sinkron terakhir: ${DateUtils.formatRelativeDateTime(Instant.ofEpochMilli(it))}"
+                        } ?: "Belum disinkronkan"
 
                         Text(
                             text = syncTimeText,
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -286,9 +273,9 @@ fun AccountSyncContent(
                     }
                 }
 
-                SectionCard(title = "Sinkronisasi & Pemulihan Cloud") {
+                SectionCard(title = "Sinkronisasi") {
                     Text(
-                        text = "Sinkronisasi otomatis aktif: setiap perubahan data dicadangkan otomatis ke Supabase (~3 detik saat online), saat aplikasi dibuka, dan berkala di latar belakang ketika internet tersedia.",
+                        text = "Tersinkron otomatis saat terhubung internet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -374,7 +361,7 @@ private fun DeleteAccountPasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Tindakan ini akan menghapus permanen akun Anda, seluruh jadwal, pertanyaan, catatan, dan file Foto/VN di server cloud maupun di perangkat ini. Tindakan tidak dapat dibatalkan.",
+                    text = "Akun, catatan, dan lampiran akan dihapus permanen dari cloud dan HP ini.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
@@ -416,7 +403,7 @@ private fun ConfirmLogoutDialog(
         title = { Text("Cadangkan & Keluar Akun?") },
         text = {
             Text(
-                text = "Agar data antar-akun tidak bercampur, aplikasi akan mencadangkan semua catatan, pertanyaan, dan lampiran akun ini ke cloud terlebih dahulu, lalu mengosongkan data lokal di HP ini.",
+                text = "Data akun ini dicadangkan ke cloud dulu, lalu data lokal dikosongkan.",
                 style = MaterialTheme.typography.bodySmall
             )
         },

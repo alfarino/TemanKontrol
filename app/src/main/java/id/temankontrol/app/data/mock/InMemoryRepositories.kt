@@ -408,7 +408,11 @@ class InMemoryQuestionRepository @Inject constructor(
         }
         val all = dataStore.questions.value
         val sourceQuestions = all.filter { q ->
-            q.consultationId == fromConsultationId && !q.isDiscussed && (questionIds == null || q.id in questionIds)
+            q.consultationId == fromConsultationId && if (questionIds != null) {
+                q.id in questionIds
+            } else {
+                !q.isDiscussed || q.isDeferredToFollowUp()
+            }
         }
         val targetNormalized = all.filter { it.consultationId == toConsultationId }
             .map { Validation.normalizeQuestionForDuplicateCheck(it.text) }
@@ -541,6 +545,30 @@ class InMemoryFollowUpRepository @Inject constructor(
                         consultationTitle = consultTitle
                     )
                 }
+        }
+    }
+
+    override fun observeAllWithConsultation(): Flow<List<FollowUpWithConsultation>> {
+        return combine(
+            dataStore.followUps,
+            dataStore.consultations
+        ) { followUps, consultations ->
+            val consultMap = consultations.associateBy { it.id }
+
+            followUps.sortedWith(
+                compareBy<FollowUpAction> { it.isCompleted }
+                    .thenBy(nullsLast()) { it.dueDate }
+                    .thenByDescending { it.updatedAt }
+            ).mapNotNull { action ->
+                val consult = consultMap[action.consultationId] ?: return@mapNotNull null
+                FollowUpWithConsultation(
+                    action = action,
+                    consultationTitle = consult.title,
+                    consultationAppointmentAt = consult.appointmentAt,
+                    facilityName = consult.facilityName,
+                    providerName = consult.providerName
+                )
+            }
         }
     }
 

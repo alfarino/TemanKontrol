@@ -85,13 +85,8 @@ fun AuthContent(
     var otpCode by remember { mutableStateOf("") }
     var privacyAccepted by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
-    var showServerField by remember { mutableStateOf(false) }
-    var serverUrl by remember { mutableStateOf(TemanKontrolApiClient.DEFAULT_BASE_URL) }
+    val serverUrl = TemanKontrolApiClient.DEFAULT_BASE_URL
     var otpInfoMessage by remember { mutableStateOf<String?>(null) }
-
-    val isDark = isSystemInDarkTheme()
-    val gradientStart = if (isDark) HeroTealStartDark else HeroTealStartLight
-    val gradientEnd = if (isDark) HeroTealEndDark else HeroTealEndLight
 
     AppScaffold(
         topBar = {
@@ -115,39 +110,23 @@ fun AuthContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Hero Cloud Sync Banner
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CloudSync,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Pemulihan & Sinkronisasi Akun",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                    Text(
-                        text = "Tautkan catatan kunjungan, pertanyaan, foto & VN Anda ke Cloud Teman Kontrol agar data otomatis pulih saat berganti HP atau pindah ke iPhone.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.92f)
-                    )
-                }
+            // Clean header without gradient slop banner
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = when (mode) {
+                        AuthMode.LOGIN -> "Masuk ke Akun"
+                        AuthMode.REGISTER -> "Buat Akun Baru"
+                        AuthMode.RESET_PASSWORD -> "Atur Ulang Sandi"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Simpan catatan agar aman saat ganti HP.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             // Mode Tabs: Masuk / Daftar
@@ -289,27 +268,12 @@ fun AuthContent(
                         onCheckedChange = { privacyAccepted = it }
                     )
                     Text(
-                        text = "Saya menyetujui Kebijakan Privasi untuk menyimpan & menyinkronkan catatan saya secara aman melalui layanan cloud terenkripsi.",
+                        text = "Saya menyetujui Kebijakan Privasi untuk menyimpan catatan di cloud.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-
-            // Optional custom server URL toggle
-            TextButton(onClick = { showServerField = !showServerField }) {
-                Text(if (showServerField) "Sembunyikan Alamat Server" else "Cloud: Supabase (Ubah?)")
-            }
-            if (showServerField) {
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it },
-                    label = { Text("URL Server API") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
 
             if (uiState.isBusy) {

@@ -94,3 +94,13 @@ fun OpenFollowUpTuple.toDomain(): OpenFollowUp {
         consultationTitle = consultationTitle
     )
 }
+
+fun FollowUpWithConsultationTuple.toDomain(): FollowUpWithConsultation {
+    return FollowUpWithConsultation(
+        action = action.toDomain(),
+        consultationTitle = consultationTitle,
+        consultationAppointmentAt = Instant.ofEpochMilli(consultationAppointmentAt),
+        facilityName = facilityName,
+        providerName = providerName
+    )
+}

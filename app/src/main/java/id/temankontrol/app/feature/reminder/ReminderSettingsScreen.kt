@@ -239,10 +239,10 @@ fun ReminderSettingsContent(
             }
 
             // Mode Alarm Berbunyi Nyaring & Uji Coba (F-12 v3)
-            SectionCard(title = "Mode Alarm Berbunyi Nyaring") {
+            SectionCard(title = "Mode Alarm") {
                 ReminderToggleItem(
-                    title = "Bunyikan Seperti Alarm (Weker)",
-                    subtitle = "Menggunakan jalur suara Alarm HP (USAGE_ALARM), getaran berulang, dan layar penuh dengan opsi Tunda 10 Menit (Snooze)",
+                    title = "Bunyikan Seperti Alarm",
+                    subtitle = "Bunyi seperti alarm, bisa ditunda 10 menit",
                     checked = uiState.alarmSoundModeEnabled,
                     onCheckedChange = onToggleAlarmSoundMode
                 )
@@ -334,7 +334,7 @@ fun ReminderSettingsContent(
 
                 ReminderToggleItem(
                     title = "Pengingat Tenggat Tindak Lanjut",
-                    subtitle = "Muncul pada hari tenggat pukul ${formatHour(uiState.followUpReminderHour)} dan sekali pada H+1 bila belum selesai",
+                    subtitle = "Hari tenggat pukul ${formatHour(uiState.followUpReminderHour)} dan H+1 jika belum selesai",
                     checked = uiState.followUpReminderEnabled,
                     onCheckedChange = onToggleFollowUp
                 )
@@ -438,7 +438,7 @@ fun ReminderSettingsContent(
                         color = warnFg
                     )
                     Text(
-                        text = "Teman Kontrol memakai AlarmClock prioritas tinggi. Pada HP Xiaomi/MIUI, pastikan penghemat baterai tidak membatasi aplikasi di latar belakang.",
+                        text = "Pastikan penghemat baterai tidak membatasi aplikasi ini.",
                         style = MaterialTheme.typography.bodySmall,
                         color = warnFg
                     )

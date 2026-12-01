@@ -38,6 +38,12 @@ class RoomFollowUpRepository @Inject constructor(
         }
     }
 
+    override fun observeAllWithConsultation(): Flow<List<FollowUpWithConsultation>> {
+        return followUpDao.observeAllWithConsultation().map { list ->
+            list.map { it.toDomain() }
+        }
+    }
+
     override suspend fun get(actionId: String): AppResult<FollowUpAction> {
         val action = followUpDao.getById(actionId)
             ?: return AppResult.Failure(AppError.NotFound)

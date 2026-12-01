@@ -1,23 +1,19 @@
 package id.temankontrol.app.feature.home
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -28,22 +24,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.temankontrol.app.R
 import id.temankontrol.app.core.designsystem.component.*
 import id.temankontrol.app.domain.model.ConsultationSummary
-import id.temankontrol.app.domain.validation.Validation
-import id.temankontrol.app.ui.theme.*
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalTime
 
 @Composable
 fun HomeScreen(
     onNavigateToDetail: (String) -> Unit,
     onNavigateToCreate: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToFollowUpCenter: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToReminders: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onNavigateToReminders: () -> Unit = {},
     onNavigateToBackup: () -> Unit = {},
-    onNavigateToQuestions: (String) -> Unit = {},
-    onNavigateToConsultationMode: (String) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onNavigateToQuestions: (String) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onNavigateToConsultationMode: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -54,12 +46,9 @@ fun HomeScreen(
         onCreateClick = onNavigateToCreate,
         onSeeAllConsultationsClick = onNavigateToHistory,
         onPastDueBannerClick = onNavigateToHistory,
+        onFollowUpCenterClick = onNavigateToFollowUpCenter,
         onSettingsClick = onNavigateToSettings,
-        onRemindersClick = onNavigateToReminders,
-        onBackupClick = onNavigateToBackup,
-        onManageQuestionsClick = onNavigateToQuestions,
-        onStartConsultationMode = onNavigateToConsultationMode,
-        onToggleFollowUp = viewModel::toggleActionCompletion
+        onBackupClick = onNavigateToBackup
     )
 }
 
@@ -70,25 +59,34 @@ fun HomeContent(
     onCreateClick: () -> Unit,
     onSeeAllConsultationsClick: () -> Unit,
     onPastDueBannerClick: () -> Unit,
+    onFollowUpCenterClick: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
-    onRemindersClick: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onRemindersClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
-    onManageQuestionsClick: (String) -> Unit = {},
-    onStartConsultationMode: (String) -> Unit = {},
-    onToggleFollowUp: (String, Boolean) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onManageQuestionsClick: (String) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onStartConsultationMode: (String) -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onToggleFollowUp: (String, Boolean) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
-    val greeting = remember {
-        val hour = LocalTime.now().hour
-        when {
-            hour in 4..10 -> "Selamat Pagi"
-            hour in 11..14 -> "Selamat Siang"
-            hour in 15..17 -> "Selamat Sore"
-            else -> "Selamat Malam"
-        }
-    }
-
     AppScaffold(
+        topBar = {
+            AppTopBar(
+                title = "Beranda",
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            imageVector = if (uiState.accountSession != null) Icons.Default.CloudDone else Icons.Default.CloudQueue,
+                            contentDescription = if (uiState.accountSession != null) "Tersinkron" else "Akun",
+                            tint = if (uiState.accountSession != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onCreateClick,
@@ -96,7 +94,7 @@ fun HomeContent(
                 text = { Text(stringResource(R.string.action_add_consultation)) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(14.dp)
             )
         },
         modifier = modifier
@@ -113,22 +111,12 @@ fun HomeContent(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    DashboardGreetingHeader(
-                        greeting = greeting,
-                        accountSession = uiState.accountSession,
-                        onCloudSyncPillClick = onSettingsClick
-                    )
-                    BentoQuickActionsGrid(
+                    NoUpcomingCard(onCreateClick = onCreateClick)
+                    HomeQuickActionList(
+                        openFollowUpCount = 0,
                         onCreateSchedule = onCreateClick,
-                        onPrepareQuestions = onCreateClick,
-                        onOpenAlarmCenter = onRemindersClick,
+                        onOpenFollowUpCenter = onFollowUpCenterClick,
                         onOpenBackupSync = onBackupClick
-                    )
-                    EmptyView(
-                        title = stringResource(R.string.empty_home_title),
-                        actionText = stringResource(R.string.action_add_consultation),
-                        onActionClick = onCreateClick,
-                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -144,62 +132,41 @@ fun HomeContent(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = padding.calculateTopPadding() + 12.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
                         bottom = padding.calculateBottomPadding() + 92.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    // 1. Top Greeting & Cloud Sync Pill (FR-076)
-                    item {
-                        DashboardGreetingHeader(
-                            greeting = greeting,
-                            accountSession = uiState.accountSession,
-                            onCloudSyncPillClick = onSettingsClick
-                        )
-                    }
-
-                    // 2. Conditional Past-Due Warning Banner
                     if (uiState.pastDueCount > 0) {
                         item {
-                            PastDueBanner(
+                            PastDueNoticeStrip(
                                 count = uiState.pastDueCount,
                                 onClick = onPastDueBannerClick
                             )
                         }
                     }
 
-                    // 3. Hero Card "Kunjungan Terdekat" with Countdown & Readiness Bar (FR-076)
                     item {
                         if (heroConsultation != null) {
-                            HeroUpcomingConsultationCard(
+                            UpcomingConsultationFlatCard(
                                 summary = heroConsultation,
-                                onCardClick = { onConsultationClick(heroConsultation.id.value) },
-                                onStartConsultationMode = { onStartConsultationMode(heroConsultation.id.value) },
-                                onAddQuestionClick = { onManageQuestionsClick(heroConsultation.id.value) }
+                                onClick = { onConsultationClick(heroConsultation.id.value) }
                             )
                         } else {
-                            NoUpcomingHeroCard(onCreateClick = onCreateClick)
+                            NoUpcomingCard(onCreateClick = onCreateClick)
                         }
                     }
 
-                    // 4. Bento 2x2 Quick Actions Grid (FR-076)
                     item {
-                        BentoQuickActionsGrid(
+                        HomeQuickActionList(
+                            openFollowUpCount = uiState.openFollowUps.size,
                             onCreateSchedule = onCreateClick,
-                            onPrepareQuestions = {
-                                if (heroConsultation != null) {
-                                    onManageQuestionsClick(heroConsultation.id.value)
-                                } else {
-                                    onCreateClick()
-                                }
-                            },
-                            onOpenAlarmCenter = onRemindersClick,
+                            onOpenFollowUpCenter = onFollowUpCenterClick,
                             onOpenBackupSync = onBackupClick
                         )
                     }
 
-                    // 5. Additional Upcoming Consultations (if > 1)
                     if (remainingConsultations.isNotEmpty()) {
                         item {
                             SectionCard(
@@ -221,53 +188,6 @@ fun HomeContent(
                             }
                         }
                     }
-
-                    // 6. Tindak Lanjut Prioritas Card
-                    item {
-                        SectionCard(
-                            title = "Tindak Lanjut Prioritas",
-                            action = if (uiState.openFollowUps.isNotEmpty()) {
-                                {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "${uiState.openFollowUps.size} terbuka",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            } else null
-                        ) {
-                            if (uiState.openFollowUps.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.empty_follow_ups_title),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    uiState.openFollowUps.forEach { item ->
-                                        val isPast = Validation.isDueDatePast(item.action.dueDate)
-                                        ChecklistItem(
-                                            title = item.action.text,
-                                            checked = item.action.isCompleted,
-                                            onCheckedChange = { checked ->
-                                                onToggleFollowUp(item.action.id, checked)
-                                            },
-                                            subtitle = item.consultationTitle,
-                                            dueDate = item.action.dueDate,
-                                            isPastDue = isPast
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -275,481 +195,235 @@ fun HomeContent(
 }
 
 @Composable
-private fun DashboardGreetingHeader(
-    greeting: String,
-    accountSession: id.temankontrol.app.domain.model.AccountSession?,
-    onCloudSyncPillClick: () -> Unit
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (accountSession != null) "$greeting, ${accountSession.displayName}" else greeting,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "Pendamping Kontrol Kesehatan Anda",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onCloudSyncPillClick)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Icon(
-                    imageVector = if (accountSession != null) Icons.Default.CloudDone else Icons.Default.CloudQueue,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (accountSession != null) "Tersinkron • Cloud" else "Mode Lokal • Login",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroUpcomingConsultationCard(
+private fun UpcomingConsultationFlatCard(
     summary: ConsultationSummary,
-    onCardClick: () -> Unit,
-    onStartConsultationMode: () -> Unit,
-    onAddQuestionClick: () -> Unit
+    onClick: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
-    val gradientStart = if (isDark) HeroTealStartDark else HeroTealStartLight
-    val gradientEnd = if (isDark) HeroTealEndDark else HeroTealEndLight
-    val accentCoral = if (isDark) AccentCoralDark else AccentCoralLight
-
-    val countdownLabel = remember(summary.appointmentAt) {
-        val now = Instant.now()
-        val diffHours = Duration.between(now, summary.appointmentAt).toHours()
-        when {
-            summary.isPastDue || diffHours < 0 -> "Perlu Diperbarui"
-            diffHours < 1 -> "Kurang dari 1 Jam Lagi"
-            diffHours < 24 -> "Dalam $diffHours Jam Lagi"
-            else -> {
-                val days = (diffHours / 24).coerceAtLeast(1)
-                if (days == 1L) "Besok" else "$days Hari Lagi"
-            }
-        }
-    }
-
-    // Readiness score: 40% for schedule + alarm active, +60% scaled by prepared questions (target >= 3)
-    val questionReadiness = (summary.questionCount.coerceAtMost(3) / 3f) * 0.6f
-    val readinessFraction = (0.4f + questionReadiness).coerceIn(0.2f, 1f)
-    val readinessPercent = (readinessFraction * 100).toInt()
-
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onCardClick)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top badges: KUNJUNGAN TERDEKAT + Live Countdown Pill
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.White.copy(alpha = 0.18f)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EventAvailable,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "KUNJUNGAN TERDEKAT",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = accentCoral
-                ) {
-                    Text(
-                        text = countdownLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            // Title & Date/Facility
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = summary.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = "Kunjungan terdekat",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = buildString {
-                        append(DateUtils.formatRelativeDateTime(summary.appointmentAt))
-                        if (!summary.facilityName.isNullOrBlank()) {
-                            append(" • ")
-                            append(summary.facilityName)
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.90f)
+                    text = DateUtils.formatRelativeDateTime(summary.appointmentAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // Readiness Progress Bar Card
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.Black.copy(alpha = 0.18f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = if (summary.questionCount > 0) {
-                                "Kesiapan Kontrol: ${summary.questionCount} Pertanyaan • Alarm Aktif"
-                            } else {
-                                "Kesiapan Kontrol: Belum ada pertanyaan disiapkan"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "$readinessPercent%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { readinessFraction },
-                        color = accentCoral,
-                        trackColor = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50))
-                    )
-                }
-            }
-
-            // Direct Action Buttons inside Hero Card
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Button(
-                    onClick = onStartConsultationMode,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = gradientStart
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1.2f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Mode Konsultasi",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-
-                FilledTonalButton(
-                    onClick = onAddQuestionClick,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.20f),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.QuestionAnswer,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "+ Pertanyaan",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoUpcomingHeroCard(
-    onCreateClick: () -> Unit
-) {
-    val isDark = isSystemInDarkTheme()
-    val gradientStart = if (isDark) HeroTealStartDark else HeroTealStartLight
-    val gradientEnd = if (isDark) HeroTealEndDark else HeroTealEndLight
-
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
             Text(
-                text = "Siapkan Kunjungan Berikutnya",
+                text = summary.title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+
+            val metaLine = buildString {
+                append("${summary.questionCount} pertanyaan · Pengingat aktif")
+                if (!summary.facilityName.isNullOrBlank()) {
+                    append(" · ${summary.facilityName}")
+                }
+            }
             Text(
-                text = "Buat jadwal kontrol, pilih pertanyaan terbuka, dan aktifkan alarm pengingat agar tidak ada yang terlewat saat bertemu dokter.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.9f)
+                text = metaLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
+
             Button(
-                onClick = onCreateClick,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = gradientStart
-                ),
-                shape = RoundedCornerShape(12.dp)
+                onClick = onClick,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Buat Jadwal Kontrol Baru", fontWeight = FontWeight.Bold)
+                Text("Buka Kunjungan", fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
 @Composable
-private fun BentoQuickActionsGrid(
-    onCreateSchedule: () -> Unit,
-    onPrepareQuestions: () -> Unit,
-    onOpenAlarmCenter: () -> Unit,
-    onOpenBackupSync: () -> Unit
-) {
-    val isDark = isSystemInDarkTheme()
-    val coralBg = if (isDark) AccentCoralContainerDark else AccentCoralContainerLight
-    val coralFg = if (isDark) AccentCoralDark else AccentCoralLight
-
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Aksi Cepat",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            BentoActionTile(
-                icon = Icons.Default.AddCircleOutline,
-                title = "Buat Jadwal",
-                subtitle = "Kontrol baru",
-                iconBg = MaterialTheme.colorScheme.primaryContainer,
-                iconTint = MaterialTheme.colorScheme.primary,
-                onClick = onCreateSchedule,
-                modifier = Modifier.weight(1f)
-            )
-            BentoActionTile(
-                icon = Icons.Default.TipsAndUpdates,
-                title = "Pertanyaan",
-                subtitle = "20 saran terbuka",
-                iconBg = coralBg,
-                iconTint = coralFg,
-                onClick = onPrepareQuestions,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            BentoActionTile(
-                icon = Icons.Default.Alarm,
-                title = "Alarm & Tes",
-                subtitle = "Pengingat nyaring",
-                iconBg = MaterialTheme.colorScheme.tertiaryContainer,
-                iconTint = MaterialTheme.colorScheme.tertiary,
-                onClick = onOpenAlarmCenter,
-                modifier = Modifier.weight(1f)
-            )
-            BentoActionTile(
-                icon = Icons.Default.Backup,
-                title = "Cadangan",
-                subtitle = ".tkbackup & Akun",
-                iconBg = MaterialTheme.colorScheme.secondaryContainer,
-                iconTint = MaterialTheme.colorScheme.secondary,
-                onClick = onOpenBackupSync,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun BentoActionTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    iconBg: Color,
-    iconTint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun NoUpcomingCard(
+    onCreateClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        shadowElevation = 1.dp,
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(iconBg)
+            Text(
+                text = "Belum ada jadwal berikutnya.",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Button(
+                onClick = onCreateClick,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Tambah Kunjungan", fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
 @Composable
-private fun PastDueBanner(
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun HomeQuickActionList(
+    openFollowUpCount: Int,
+    onCreateSchedule: () -> Unit,
+    onOpenFollowUpCenter: () -> Unit,
+    onOpenBackupSync: () -> Unit
 ) {
-    val isDark = isSystemInDarkTheme()
-    val bg = if (isDark) StatusWarningDark.copy(alpha = 0.2f) else StatusWarningLight.copy(alpha = 0.15f)
-    val fg = if (isDark) StatusWarningDark else StatusWarningLight
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HomeActionRow(
+                icon = Icons.Default.AddCircleOutline,
+                title = "Tambah Kunjungan",
+                trailingText = null,
+                onClick = onCreateSchedule
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            HomeActionRow(
+                icon = Icons.Default.Checklist,
+                title = "Pusat Tindak Lanjut",
+                trailingText = if (openFollowUpCount > 0) "$openFollowUpCount aktif" else null,
+                onClick = onOpenFollowUpCenter
+            )
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            HomeActionRow(
+                icon = Icons.Default.Backup,
+                title = "Cadangan & Akun",
+                trailingText = null,
+                onClick = onOpenBackupSync
+            )
+        }
+    }
+}
 
+@Composable
+private fun HomeActionRow(
+    icon: ImageVector,
+    title: String,
+    trailingText: String?,
+    onClick: () -> Unit
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
             .clickable(onClick = onClick)
-            .padding(14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Icon(
-            imageVector = Icons.Default.Warning,
+            imageVector = icon,
             contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(24.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        if (!trailingText.isNullOrBlank()) {
             Text(
-                text = "Perlu diperbarui ($count kunjungan)",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = fg
+                text = trailingText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
             )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun PastDueNoticeStrip(
+    count: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Ada jadwal kunjungan yang telah lewat. Ketuk untuk menandai selesai atau memperbarui status.",
-                style = MaterialTheme.typography.bodySmall,
-                color = fg
+                text = "$count jadwal terlewat",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

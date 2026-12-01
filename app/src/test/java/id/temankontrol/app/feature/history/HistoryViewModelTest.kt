@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import id.temankontrol.app.data.mock.InMemoryConsultationRepository
 import id.temankontrol.app.data.mock.InMemoryDataStore
 import id.temankontrol.app.data.mock.MockScenarioManager
+import id.temankontrol.app.domain.model.ConsultationId
 import id.temankontrol.app.domain.model.ConsultationStatus
+import id.temankontrol.app.domain.model.ConsultationSummary
 import id.temankontrol.app.domain.model.StatusFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
@@ -94,5 +97,20 @@ class HistoryViewModelTest {
         viewModel.setSearchQuery("TIDAK_ADA_KUNJUNGAN_XYZ_999")
         val emptyResult = viewModel.uiState.filter { !it.isLoading && it.searchQuery == "TIDAK_ADA_KUNJUNGAN_XYZ_999" }.first()
         assertTrue(emptyResult.consultations.isEmpty())
+    }
+
+    @Test
+    fun sortConsultationsForHistory_placesPastDueTop_thenNearestUpcoming_thenHistoryDesc() {
+        val now = Instant.now()
+        val items = listOf(
+            ConsultationSummary(ConsultationId("done-old"), "Selesai Lama", now.minusSeconds(86_400L * 5), null, ConsultationStatus.COMPLETED, 0, 0, 0, false),
+            ConsultationSummary(ConsultationId("upcoming-far"), "Bulan Depan", now.plusSeconds(86_400L * 20), null, ConsultationStatus.SCHEDULED, 1, 0, 0, false),
+            ConsultationSummary(ConsultationId("upcoming-near"), "Besok", now.plusSeconds(86_400L), null, ConsultationStatus.SCHEDULED, 2, 0, 0, false),
+            ConsultationSummary(ConsultationId("done-new"), "Selesai Baru", now.minusSeconds(86_400L), null, ConsultationStatus.COMPLETED, 0, 0, 0, false),
+            ConsultationSummary(ConsultationId("past-due"), "Terlewat", now.minusSeconds(3_600L), null, ConsultationStatus.SCHEDULED, 1, 0, 0, true)
+        )
+
+        val sortedIds = sortConsultationsForHistory(items).map { it.id.value }
+        assertEquals(listOf("past-due", "upcoming-near", "upcoming-far", "done-new", "done-old"), sortedIds)
     }
 }

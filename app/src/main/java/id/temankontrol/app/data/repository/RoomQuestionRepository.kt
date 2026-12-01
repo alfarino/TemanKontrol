@@ -193,7 +193,13 @@ class RoomQuestionRepository @Inject constructor(
     ): AppResult<CopyQuestionsResult> {
         return try {
             val sourceQuestions = questionDao.observeByConsultation(fromConsultationId.value).first()
-                .filter { !it.isDiscussed && (questionIds == null || it.id in questionIds) }
+                .filter { q ->
+                    if (questionIds != null) {
+                        q.id in questionIds
+                    } else {
+                        !q.isDiscussed || isDeferredAnswerText(q.answer)
+                    }
+                }
             val existingTarget = questionDao.observeByConsultation(toConsultationId.value).first()
                 .map { it.textNormalized }
                 .toMutableSet()

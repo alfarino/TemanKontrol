@@ -83,7 +83,7 @@
     <!-- Form Labels & Actions -->
     <string name="label_title">Judul Kunjungan</string>
     <string name="hint_title">Contoh: Kontrol Hipertensi Rutin</string>
-    <string name="label_reason">Alasan Kunjungan</string>
+    <string name="label_reason">Deskripsi Kunjungan</string>
     <string name="hint_reason">Contoh: Evaluasi obat tensi dan pusing</string>
     <string name="label_facility">Fasilitas Kesehatan (Opsional)</string>
     <string name="hint_facility">Contoh: RS Sehat Bersama</string>

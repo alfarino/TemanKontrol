@@ -1,4 +1,4 @@
-﻿package id.temankontrol.app.feature.consultation.form
+package id.temankontrol.app.feature.consultation.form
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,6 +38,7 @@ data class ConsultationFormUiState(
     val isSubmitting: Boolean = false,
     val isLoading: Boolean = false,
     val isDirty: Boolean = false,
+    val isPrefilledFromFollowUp: Boolean = false,
     val initialTitle: String = "",
     val initialReason: String = "",
     val initialFacility: String = "",
@@ -51,6 +52,11 @@ class ConsultationFormViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val editId: String? = savedStateHandle["id"]
+    private val prefillTitle: String? = savedStateHandle["prefillTitle"]
+    private val prefillReason: String? = savedStateHandle["prefillReason"]
+    private val prefillFacility: String? = savedStateHandle["prefillFacility"]
+    private val prefillProvider: String? = savedStateHandle["prefillProvider"]
+    private val prefillDueDateIso: String? = savedStateHandle["prefillDueDateIso"]
 
     private val _uiState = MutableStateFlow(ConsultationFormUiState(id = editId))
     val uiState: StateFlow<ConsultationFormUiState> = _uiState.asStateFlow()
@@ -58,7 +64,45 @@ class ConsultationFormViewModel @Inject constructor(
     init {
         if (!editId.isNullOrBlank()) {
             loadExisting(editId)
+        } else {
+            applyPrefillIfPresent()
         }
+    }
+
+    private fun applyPrefillIfPresent() {
+        val hasPrefill = listOf(
+            prefillTitle,
+            prefillReason,
+            prefillFacility,
+            prefillProvider,
+            prefillDueDateIso
+        ).any { !it.isNullOrBlank() }
+        if (!hasPrefill) return
+
+        val parsedDate = prefillDueDateIso
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: LocalDate.now().plusDays(1)
+
+        val cleanTitle = prefillTitle?.trim()?.take(80).orEmpty()
+        val cleanReason = prefillReason?.trim()?.take(500).orEmpty()
+        val cleanFacility = prefillFacility?.trim()?.take(100).orEmpty()
+        val cleanProvider = prefillProvider?.trim()?.take(100).orEmpty()
+
+        _uiState.value = _uiState.value.copy(
+            title = cleanTitle,
+            reason = cleanReason,
+            facilityName = cleanFacility,
+            providerName = cleanProvider,
+            appointmentDate = parsedDate,
+            isPastDate = parsedDate.isBefore(LocalDate.now()),
+            isPrefilledFromFollowUp = true,
+            initialTitle = cleanTitle,
+            initialReason = cleanReason,
+            initialFacility = cleanFacility,
+            initialProvider = cleanProvider,
+            isDirty = false
+        )
     }
 
     private fun loadExisting(id: String) {

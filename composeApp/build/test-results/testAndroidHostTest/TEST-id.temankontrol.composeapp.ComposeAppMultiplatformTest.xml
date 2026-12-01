@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="id.temankontrol.composeapp.ComposeAppMultiplatformTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-28T13:35:22.540Z" hostname="ALPHA-DSKTP1385" time="0.305">
+<testsuite name="id.temankontrol.composeapp.ComposeAppMultiplatformTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-01T18:53:00.700Z" hostname="ALPHA-DSKTP1385" time="0.311">
   <properties/>
-  <testcase name="kmpAdaptersAndGateway_workInCommonTest" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.182"/>
-  <testcase name="kmpStoreCrudValidationDateAndPortableBackup_workEndToEnd" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.059"/>
-  <testcase name="kmpSupabaseSync_autoSyncAndAccountSwitchIsolation_workReliably" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.062"/>
+  <testcase name="kmpHistorySmartOrdering_putsPastDueTop_thenNearestUpcoming_thenHistoryDesc" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.023"/>
+  <testcase name="kmpV32_deferQuestion_undo_andFollowUpDescriptionPrefill_workCleanly" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.134"/>
+  <testcase name="kmpAdaptersAndGateway_workInCommonTest" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.068"/>
+  <testcase name="kmpStoreCrudValidationDateAndPortableBackup_workEndToEnd" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.019"/>
+  <testcase name="kmpSupabaseSync_autoSyncAndAccountSwitchIsolation_workReliably" classname="id.temankontrol.composeapp.ComposeAppMultiplatformTest" time="0.065"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[SLF4J(W): No SLF4J providers were found.
 SLF4J(W): Defaulting to no-operation (NOP) logger implementation

@@ -1,6 +1,7 @@
 package id.temankontrol.composeapp.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,7 +29,10 @@ import id.temankontrol.composeapp.data.KmpAppStore
 import id.temankontrol.composeapp.data.SupabaseKmpApiClient
 import id.temankontrol.composeapp.domain.*
 import id.temankontrol.composeapp.platform.*
+import id.temankontrol.shared.dto.SyncConsultationDto
+import id.temankontrol.shared.dto.SyncFollowUpDto
 import id.temankontrol.shared.dto.SyncQuestionDto
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,88 +163,377 @@ fun KmpQuestionManagerScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KmpConsultationModeScreen(
     state: KmpLocalDatabaseState,
     consultationId: String,
     store: KmpAppStore,
     mediaActions: PlatformMediaActions,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onCreateFollowUpConsultation: (sourceId: String, actionText: String?, dueDateMillis: Long?) -> Unit = { _, _, _ -> }
 ) {
+    val consultation = state.consultations.find { it.id == consultationId }
     val questions = state.questions.filter { it.consultationId == consultationId }
         .sortedWith(compareByDescending<SyncQuestionDto> { it.isPriority }.thenBy { it.createdAtMillis })
     val attachments = state.attachments.filter { it.consultationId == consultationId }
+    val followUps = state.followUps.filter { it.consultationId == consultationId }
+    val note = state.notes.find { it.consultationId == consultationId }
 
+    var currentStep by remember { mutableStateOf(0) } // 0=Persiapan, 1=Pertanyaan, 2=Hasil
     var index by remember { mutableStateOf(0) }
-    var finished by remember { mutableStateOf(false) }
-    var savedMsg by remember { mutableStateOf<String?>(null) }
+    var justSavedAnswer by remember { mutableStateOf(false) }
+    var showUnansweredGuard by remember { mutableStateOf(false) }
+    var questionToDefer by remember { mutableStateOf<SyncQuestionDto?>(null) }
+    var showAddQuestionDialog by remember { mutableStateOf(false) }
+    var newQuestionText by remember { mutableStateOf("") }
+    var newQuestionPriority by remember { mutableStateOf(false) }
+    var newQuestionErr by remember { mutableStateOf<String?>(null) }
+    var undoToken by remember { mutableStateOf<KmpUndoDeferToken?>(null) }
 
-    Scaffold(topBar = { KmpTopBar("Mode Konsultasi Fokus", onBack) }, containerColor = SharedThemeTokens.PorcelainMint) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (questions.isEmpty()) {
-                KmpSectionCard(title = "Daftar Pertanyaan Kosong") {
-                    Text("Tambahkan minimal 1 pertanyaan terlebih dahulu sebelum masuk ke Mode Konsultasi.", style = MaterialTheme.typography.bodySmall)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(onClick = onBack) { Text("Kembali") }
+    var noteSummary by remember(consultationId, note?.updatedAtMillis) { mutableStateOf(note?.summary.orEmpty()) }
+    var noteInstruction by remember(consultationId, note?.updatedAtMillis) { mutableStateOf(note?.providerInstruction.orEmpty()) }
+    var noteAdditional by remember(consultationId, note?.updatedAtMillis) { mutableStateOf(note?.additionalNotes.orEmpty()) }
+    var noteSaved by remember { mutableStateOf(false) }
+    var newFollowUpText by remember { mutableStateOf("") }
+
+    LaunchedEffect(justSavedAnswer) {
+        if (justSavedAnswer) {
+            delay(1_200L)
+            justSavedAnswer = false
+        }
+    }
+    LaunchedEffect(noteSaved) {
+        if (noteSaved) {
+            delay(1_200L)
+            noteSaved = false
+        }
+    }
+    LaunchedEffect(undoToken) {
+        if (undoToken != null) {
+            delay(2_200L)
+            undoToken = null
+        }
+    }
+
+    val unansweredCount = questions.count { !it.isDiscussed }
+
+    val attemptSelectStep: (Int) -> Unit = { target ->
+        if (target == 2 && currentStep == 1 && unansweredCount > 0) {
+            showUnansweredGuard = true
+        } else {
+            currentStep = target
+        }
+    }
+
+    if (showUnansweredGuard) {
+        AlertDialog(
+            onDismissRequest = { showUnansweredGuard = false },
+            title = { Text("$unansweredCount pertanyaan belum terjawab", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pilih tindakan sebelum masuk ke Hasil & Aksi.", style = MaterialTheme.typography.bodySmall)
+                    FilledTonalButton(
+                        onClick = {
+                            showUnansweredGuard = false
+                            store.deferAllUnansweredToFollowUp(consultationId)
+                            currentStep = 2
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Simpan ke Tindak Lanjut") }
                 }
-            } else if (finished) {
-                KmpSectionCard(title = "Semua Pertanyaan Selesai Dibahas") {
-                    Text("Catatan & lampiran Anda telah tersimpan otomatis ke perangkat (dan tersinkron ke cloud bila sedang login).", style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        Text("Kembali ke Detail Kunjungan", fontWeight = FontWeight.Bold)
+            },
+            confirmButton = {
+                TextButton(onClick = { showUnansweredGuard = false; currentStep = 2 }) { Text("Tetap Lanjut") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showUnansweredGuard = false
+                    val firstUnanswered = questions.indexOfFirst { !it.isDiscussed }
+                    if (firstUnanswered >= 0) index = firstUnanswered
+                }) { Text("Tinjau") }
+            }
+        )
+    }
+
+    questionToDefer?.let { targetQ ->
+        var selectedReason by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { questionToDefer = null },
+            title = { Text("Simpan ke Tindak Lanjut", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(targetQ.text, style = MaterialTheme.typography.bodyMedium)
+                    Text("Alasan (opsional)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    KMP_DEFER_QUICK_REASONS.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            pair.forEach { reason ->
+                                FilterChip(
+                                    selected = selectedReason == reason,
+                                    onClick = { selectedReason = if (selectedReason == reason) null else reason },
+                                    label = { Text(reason, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
                     }
                 }
-            } else {
-                val q = questions[index.coerceIn(0, questions.lastIndex)]
-                val qAtts = attachments.filter { it.questionId == q.id }
-                var answerDraft by remember(q.id, q.answer) { mutableStateOf(q.answer.orEmpty()) }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    undoToken = store.deferQuestionToFollowUp(targetQ.id, selectedReason)
+                    questionToDefer = null
+                }) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { questionToDefer = null }) { Text("Batal") } }
+        )
+    }
 
-                Text("Pertanyaan ${index + 1} dari ${questions.size}", style = MaterialTheme.typography.labelLarge, color = SharedThemeTokens.HeroTealStart, fontWeight = FontWeight.Bold)
-                KmpSectionCard(title = if (q.isPriority) "★ Prioritas" else "Pertanyaan") {
-                    Text(q.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = q.isDiscussed, onCheckedChange = { store.setQuestionDiscussed(q.id, it) })
-                        Text("Tandai sudah dibahas")
-                    }
+    if (showAddQuestionDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddQuestionDialog = false; newQuestionErr = null },
+            title = { Text("Tambah Pertanyaan", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (newQuestionErr != null) Text(newQuestionErr!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
-                        value = answerDraft,
-                        onValueChange = { answerDraft = it },
-                        label = { Text("Catat Penjelasan Dokter") },
-                        minLines = 3,
+                        value = newQuestionText,
+                        onValueChange = { newQuestionText = it; newQuestionErr = null },
+                        label = { Text("Pertanyaan terbuka") },
+                        minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            store.saveQuestionAnswer(q.id, answerDraft)
-                            savedMsg = "Jawaban tersimpan."
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Simpan Jawaban") }
-                    if (savedMsg != null) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(savedMsg!!, style = MaterialTheme.typography.labelMedium, color = SharedThemeTokens.HeroTealStart)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = newQuestionPriority, onCheckedChange = { newQuestionPriority = it })
+                        Text("Prioritas")
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    KmpAttachmentSection(qAtts, consultationId, q.id, "QUESTION", store, mediaActions)
                 }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    when (val res = store.saveQuestion(consultationId, null, newQuestionText, newQuestionPriority, null)) {
+                        is KmpActionOutcome.Ok -> {
+                            newQuestionText = ""
+                            newQuestionPriority = false
+                            newQuestionErr = null
+                            showAddQuestionDialog = false
+                        }
+                        is KmpActionOutcome.Err -> newQuestionErr = res.message
+                    }
+                }) { Text("Simpan") }
+            },
+            dismissButton = { TextButton(onClick = { showAddQuestionDialog = false }) { Text("Batal") } }
+        )
+    }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
-                        enabled = index > 0,
-                        onClick = { index--; savedMsg = null },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Sebelumnya") }
-                    Button(
-                        onClick = {
-                            if (answerDraft.isNotBlank()) store.saveQuestionAnswer(q.id, answerDraft)
-                            savedMsg = null
-                            if (index < questions.lastIndex) index++ else finished = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (index < questions.lastIndex) "Berikutnya" else "Selesai") }
+    Scaffold(topBar = { KmpTopBar("Mode Konsultasi", onBack) }, containerColor = SharedThemeTokens.PorcelainMint) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(
+                selectedTabIndex = currentStep,
+                containerColor = Color.White,
+                contentColor = SharedThemeTokens.HeroTealStart
+            ) {
+                listOf("1 · Persiapan", "2 · Pertanyaan", "3 · Hasil").forEachIndexed { idx, label ->
+                    Tab(
+                        selected = currentStep == idx,
+                        onClick = { attemptSelectStep(idx) },
+                        text = { Text(label, fontWeight = if (currentStep == idx) FontWeight.Bold else FontWeight.Medium) }
+                    )
+                }
+            }
+
+            if (undoToken != null) {
+                Surface(color = SharedThemeTokens.DeepInk, modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Text("Disimpan ke tindak lanjut.", color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            undoToken?.let { store.undoDeferQuestion(it) }
+                            undoToken = null
+                        }) { Text("Urungkan", color = Color(0xFF8CF2F8)) }
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (currentStep) {
+                    0 -> {
+                        if (consultation != null) {
+                            KmpSectionCard(title = consultation.title) {
+                                Text(KmpDateUtils.formatDateTime(consultation.appointmentAtMillis), style = MaterialTheme.typography.labelLarge, color = SharedThemeTokens.HeroTealStart)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(consultation.reason, style = MaterialTheme.typography.bodyLarge)
+                                if (!consultation.facilityName.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("Fasilitas: ${consultation.facilityName}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (!consultation.providerName.isNullOrBlank()) {
+                                    Text("Nakes: ${consultation.providerName}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text("${questions.size} pertanyaan disiapkan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Button(onClick = { currentStep = 1 }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            Text("Mulai Bertanya", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    1 -> {
+                        if (questions.isEmpty()) {
+                            KmpSectionCard(title = "Belum ada pertanyaan.") {
+                                Button(onClick = { showAddQuestionDialog = true }, modifier = Modifier.fillMaxWidth()) { Text("Tambah Pertanyaan") }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                TextButton(onClick = { currentStep = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Lanjut ke Hasil") }
+                            }
+                        } else {
+                            val q = questions[index.coerceIn(0, questions.lastIndex)]
+                            val qAtts = attachments.filter { it.questionId == q.id }
+                            val isDeferred = q.isDiscussed && q.answer?.trim()?.startsWith(KMP_DEFERRED_PREFIX) == true
+                            var answerDraft by remember(q.id, q.answer) { mutableStateOf(q.answer.orEmpty()) }
+
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Text("Pertanyaan ${index + 1} / ${questions.size}", style = MaterialTheme.typography.labelLarge, color = SharedThemeTokens.HeroTealStart, fontWeight = FontWeight.Bold)
+                                TextButton(onClick = { showAddQuestionDialog = true }) { Text("+ Pertanyaan") }
+                            }
+
+                            KmpSectionCard(title = if (q.isPriority) "Prioritas" else "Pertanyaan") {
+                                if (isDeferred) {
+                                    Text("Ditindaklanjuti", style = MaterialTheme.typography.labelSmall, color = SharedThemeTokens.AccentCoral, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                }
+                                Text(q.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    if (q.isDiscussed && !isDeferred) {
+                                        Button(onClick = { store.setQuestionDiscussed(q.id, false) }, modifier = Modifier.weight(1f)) { Text("✓ Terjawab") }
+                                    } else {
+                                        OutlinedButton(onClick = { store.setQuestionDiscussed(q.id, true) }, modifier = Modifier.weight(1f)) { Text("Terjawab") }
+                                    }
+                                    FilledTonalButton(onClick = { questionToDefer = q }, modifier = Modifier.weight(1.1f)) { Text("Ke Tindak Lanjut") }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedTextField(
+                                    value = answerDraft,
+                                    onValueChange = { answerDraft = it },
+                                    label = { Text("Jawaban dokter") },
+                                    minLines = 2,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FilledTonalButton(
+                                    onClick = {
+                                        store.saveQuestionAnswer(q.id, answerDraft)
+                                        if (answerDraft.isNotBlank()) store.setQuestionDiscussed(q.id, true)
+                                        justSavedAnswer = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text(if (justSavedAnswer) "✓ Tersimpan" else "Simpan Jawaban") }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                KmpAttachmentSection(qAtts, consultationId, q.id, "QUESTION", store, mediaActions)
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (answerDraft.isNotBlank()) store.saveQuestionAnswer(q.id, answerDraft)
+                                        if (index > 0) index-- else currentStep = 0
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Sebelumnya") }
+                                Button(
+                                    onClick = {
+                                        if (answerDraft.isNotBlank()) store.saveQuestionAnswer(q.id, answerDraft)
+                                        if (index < questions.lastIndex) {
+                                            index++
+                                        } else {
+                                            attemptSelectStep(2)
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1.1f)
+                                ) { Text(if (index < questions.lastIndex) "Berikutnya" else "Ke Hasil") }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        KmpSectionCard(title = "Catatan Hasil") {
+                            OutlinedTextField(value = noteSummary, onValueChange = { noteSummary = it }, label = { Text("Ringkasan") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(value = noteInstruction, onValueChange = { noteInstruction = it }, label = { Text("Arahan dokter") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(value = noteAdditional, onValueChange = { noteAdditional = it }, label = { Text("Catatan tambahan") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FilledTonalButton(
+                                onClick = {
+                                    if (store.saveNote(consultationId, noteSummary, noteInstruction, noteAdditional) is KmpActionOutcome.Ok) {
+                                        noteSaved = true
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (noteSaved) "✓ Tersimpan" else "Simpan Catatan") }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            KmpAttachmentSection(
+                                attachments.filter { it.target == "ADDITIONAL_NOTE" },
+                                consultationId,
+                                null,
+                                "ADDITIONAL_NOTE",
+                                store,
+                                mediaActions
+                            )
+                        }
+
+                        KmpSectionCard(title = "Tindak Lanjut (${followUps.size})") {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = newFollowUpText,
+                                    onValueChange = { newFollowUpText = it },
+                                    placeholder = { Text("Rencana tindak lanjut…") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilledTonalButton(
+                                    enabled = newFollowUpText.isNotBlank(),
+                                    onClick = {
+                                        if (store.saveFollowUp(consultationId, null, newFollowUpText, null) is KmpActionOutcome.Ok) {
+                                            newFollowUpText = ""
+                                        }
+                                    }
+                                ) { Text("Tambah") }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            followUps.forEach { f ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Checkbox(checked = f.isCompleted, onCheckedChange = { store.toggleFollowUpCompleted(f.id) })
+                                        Text(f.text, textDecoration = if (f.isCompleted) TextDecoration.LineThrough else TextDecoration.None, modifier = Modifier.weight(1f))
+                                        IconButton(onClick = { store.deleteFollowUp(f.id) }) { Icon(Icons.Default.Delete, contentDescription = "Hapus") }
+                                    }
+                                    if (!f.isCompleted) {
+                                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                            TextButton(onClick = {
+                                                onCreateFollowUpConsultation(consultationId, f.text, f.dueDateEpochDay?.let { it * 86_400_000L + 7_200_000L })
+                                            }) { Text("Buat Kunjungan Baru", style = MaterialTheme.typography.labelSmall) }
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { onCreateFollowUpConsultation(consultationId, null, null) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Buat Kunjungan Lanjutan") }
+                        }
+
+                        Button(
+                            onClick = {
+                                if (noteSummary.isNotBlank() || noteInstruction.isNotBlank() || noteAdditional.isNotBlank()) {
+                                    store.saveNote(consultationId, noteSummary, noteInstruction, noteAdditional)
+                                }
+                                store.setConsultationStatus(consultationId, "COMPLETED")
+                                onBack()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        ) { Text("Selesai Konsultasi", fontWeight = FontWeight.Bold) }
+                    }
                 }
             }
         }
@@ -299,8 +592,10 @@ fun KmpFollowUpScreen(
     state: KmpLocalDatabaseState,
     consultationId: String,
     store: KmpAppStore,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onCreateConsultationFromFollowUp: (String, Long?, String?, String?) -> Unit = { _, _, _, _ -> }
 ) {
+    val consultation = state.consultations.find { it.id == consultationId }
     val followUps = state.followUps.filter { it.consultationId == consultationId }
     var text by remember { mutableStateOf("") }
     var errMsg by remember { mutableStateOf<String?>(null) }
@@ -326,10 +621,146 @@ fun KmpFollowUpScreen(
                     Text("Belum ada tindak lanjut tercatat.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     followUps.forEach { f ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = f.isCompleted, onCheckedChange = { store.toggleFollowUpCompleted(f.id) })
-                            Text(f.text, textDecoration = if (f.isCompleted) TextDecoration.LineThrough else TextDecoration.None, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { store.deleteFollowUp(f.id) }) { Icon(Icons.Default.Delete, contentDescription = "Hapus") }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Checkbox(checked = f.isCompleted, onCheckedChange = { store.toggleFollowUpCompleted(f.id) })
+                                Text(f.text, textDecoration = if (f.isCompleted) TextDecoration.LineThrough else TextDecoration.None, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { store.deleteFollowUp(f.id) }) { Icon(Icons.Default.Delete, contentDescription = "Hapus") }
+                            }
+                            if (!f.isCompleted) {
+                                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onCreateConsultationFromFollowUp(
+                                                f.text,
+                                                f.dueDateEpochDay,
+                                                consultation?.facilityName,
+                                                consultation?.providerName
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Buat Kunjungan Baru", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun KmpAllFollowUpsScreen(
+    state: KmpLocalDatabaseState,
+    store: KmpAppStore,
+    onBack: () -> Unit,
+    onOpenConsultation: (String) -> Unit,
+    onOpenHistory: () -> Unit,
+    onCreateConsultationFromFollowUp: (SyncFollowUpDto, SyncConsultationDto) -> Unit
+) {
+    var showCompleted by remember { mutableStateOf(false) }
+    val consultMap = state.consultations.associateBy { it.id }
+    val allItems = state.followUps.mapNotNull { f ->
+        val c = consultMap[f.consultationId] ?: return@mapNotNull null
+        f to c
+    }
+    val visibleItems = if (showCompleted) allItems else allItems.filter { !it.first.isCompleted }
+    val grouped = visibleItems
+        .groupBy { it.second.id }
+        .values
+        .map { pairs -> pairs.first().second to pairs.map { it.first } }
+        .sortedWith(
+            compareBy<Pair<SyncConsultationDto, List<SyncFollowUpDto>>> { (_, list) ->
+                if (list.any { !it.isCompleted }) 0 else 1
+            }.thenByDescending { (c, _) -> c.appointmentAtMillis }
+        )
+
+    Scaffold(topBar = { KmpTopBar("Pusat Tindak Lanjut", onBack) }, containerColor = SharedThemeTokens.PorcelainMint) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !showCompleted,
+                    onClick = { showCompleted = false },
+                    label = { Text("Perlu Dikerjakan (${allItems.count { !it.first.isCompleted }})") }
+                )
+                FilterChip(
+                    selected = showCompleted,
+                    onClick = { showCompleted = true },
+                    label = { Text("Semua (${allItems.size})") }
+                )
+            }
+
+            if (grouped.isEmpty()) {
+                KmpSectionCard(title = if (allItems.isEmpty()) "Belum Ada Tindak Lanjut" else "Semua Tindak Lanjut Selesai") {
+                    Text(
+                        text = if (allItems.isEmpty()) {
+                            "Tambahkan rencana tindak lanjut di dalam Tahap 3: Hasil & Aksi tiap kunjungan."
+                        } else {
+                            "Seluruh rencana tindak lanjut sudah selesai dikerjakan."
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { if (allItems.isEmpty()) onOpenHistory() else showCompleted = true },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (allItems.isEmpty()) "Lihat Jadwal Kunjungan" else "Tampilkan Semua")
+                    }
+                }
+            } else {
+                grouped.forEach { (consult, actions) ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, SharedThemeTokens.SubtleBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(consult.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "${KmpDateUtils.formatDateTime(consult.appointmentAtMillis)}${consult.facilityName?.let { " • $it" }.orEmpty()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = { onOpenConsultation(consult.id) }) {
+                                    Text("Kunjungan")
+                                }
+                            }
+                            HorizontalDivider(color = SharedThemeTokens.SubtleBorder)
+                            actions.forEach { action ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Checkbox(
+                                            checked = action.isCompleted,
+                                            onCheckedChange = { store.toggleFollowUpCompleted(action.id) }
+                                        )
+                                        Text(
+                                            text = action.text,
+                                            textDecoration = if (action.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (!action.isCompleted) {
+                                        Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                            OutlinedButton(
+                                                onClick = { onCreateConsultationFromFollowUp(action, consult) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                            ) {
+                                                Text("Buat Kunjungan Baru", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -519,7 +950,7 @@ fun KmpAccountSyncScreen(
         AlertDialog(
             onDismissRequest = { showConfirmLogout = false },
             title = { Text("Cadangkan & Keluar Akun?") },
-            text = { Text("Agar data antar-akun tidak bercampur, semua catatan & lampiran akun ini akan dicadangkan ke Supabase terlebih dahulu, lalu data lokal perangkat dikosongkan.") },
+            text = { Text("Data akun ini dicadangkan ke cloud dulu, lalu data lokal dikosongkan.") },
             confirmButton = {
                 Button(onClick = {
                     showConfirmLogout = false
