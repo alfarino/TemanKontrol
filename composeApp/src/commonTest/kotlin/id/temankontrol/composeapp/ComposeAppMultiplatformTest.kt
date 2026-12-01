@@ -203,7 +203,7 @@ class ComposeAppMultiplatformTest {
             }
         }
 
-        val apiClient = SupabaseKmpApiClient(mockEngine, "https://hqtrpbagnosmrznjiiph.supabase.co", "kmp-test-key")
+        val apiClient = SupabaseKmpApiClient(mockEngine, "https://hgtrpbagnosmrznjijph.supabase.co", "kmp-test-key")
         val localStore = InMemoryKmpStore()
         val store = KmpAppStore(localStore = localStore, apiClient = apiClient, autoStartSyncLoop = false)
 

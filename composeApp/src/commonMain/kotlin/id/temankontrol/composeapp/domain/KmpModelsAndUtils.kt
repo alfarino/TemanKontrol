@@ -36,7 +36,7 @@ data class KmpAccountSession(
     val accessToken: String,
     val refreshToken: String,
     val lastSyncAtMillis: Long? = null,
-    val serverBaseUrl: String = "https://hqtrpbagnosmrznjiiph.supabase.co"
+    val serverBaseUrl: String = "https://hgtrpbagnosmrznjijph.supabase.co"
 )
 
 @Serializable

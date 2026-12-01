@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Teman Kontrol — Supabase PostgreSQL Schema, RLS Policies, Storage & Sync RPC
--- Project: temankontrol (https://hqtrpbagnosmrznjiiph.supabase.co)
+-- Project: temankontrol (https://hgtrpbagnosmrznjijph.supabase.co)
 -- Jalankan seluruh file ini sekali di Supabase Dashboard -> SQL Editor -> Run.
 -- ============================================================================
 
@@ -593,6 +593,16 @@ BEGIN
     );
 END;
 $$;
+
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    public.consultations,
+    public.questions,
+    public.consultation_notes,
+    public.follow_up_actions,
+    public.attachments,
+    public.user_settings
+TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.sync_push(jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.sync_pull(bigint) TO authenticated;

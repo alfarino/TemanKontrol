@@ -204,7 +204,7 @@ class OfflineFirstSyncEngineTest {
 
         val apiClient = TemanKontrolApiClient(
             engine = mockEngine,
-            defaultBaseUrl = "https://hqtrpbagnosmrznjiiph.supabase.co",
+            defaultBaseUrl = "https://hgtrpbagnosmrznjijph.supabase.co",
             defaultApiKey = "test-publishable-key"
         )
         val storage = FakeLocalSyncStorage()
@@ -278,13 +278,13 @@ class OfflineFirstSyncEngineTest {
 
         val apiClient = TemanKontrolApiClient(
             engine = mockEngine,
-            defaultBaseUrl = "https://hqtrpbagnosmrznjiiph.supabase.co",
+            defaultBaseUrl = "https://hgtrpbagnosmrznjijph.supabase.co",
             defaultApiKey = "test-key"
         )
 
         val otpRes = apiClient.forgotPassword("user@example.com", baseUrl = "https://temankontrol.unand.tech")
         assertTrue(otpRes.sent)
-        assertEquals("hqtrpbagnosmrznjiiph.supabase.co", requestedRecoverHost)
+        assertEquals("hgtrpbagnosmrznjijph.supabase.co", requestedRecoverHost)
 
         apiClient.resetPassword(
             ResetPasswordRequest("user@example.com", "123456", "BaruRahasia123"),
@@ -368,7 +368,7 @@ class OfflineFirstSyncEngineTest {
             }
         }
 
-        val apiClient = TemanKontrolApiClient(mockEngine, "https://hqtrpbagnosmrznjiiph.supabase.co", "test-key")
+        val apiClient = TemanKontrolApiClient(mockEngine, "https://hgtrpbagnosmrznjijph.supabase.co", "test-key")
         val storage = FakeLocalSyncStorage()
         val prefs = InMemoryPreferencesRepository(InMemoryDataStore(MockScenarioManager()))
         val engine = OfflineFirstSyncEngine(apiClient, storage, prefs)
@@ -447,7 +447,7 @@ class OfflineFirstSyncEngineTest {
             }
         }
 
-        val apiClient = TemanKontrolApiClient(mockEngine, "https://hqtrpbagnosmrznjiiph.supabase.co", "test-key")
+        val apiClient = TemanKontrolApiClient(mockEngine, "https://hgtrpbagnosmrznjijph.supabase.co", "test-key")
         val storage = FakeLocalSyncStorage()
         val prefs = InMemoryPreferencesRepository(InMemoryDataStore(MockScenarioManager()))
         prefsRef = prefs

@@ -1,9 +1,9 @@
 <libraries>
   <library
       name=":@@:composeApp"
-      jars="C:\Users\User\.gradle\caches\9.6.0\transforms\0281a3bcb67eafc858967c0c56afb9eb\transformed\out\jars\classes.jar"
+      jars="C:\Users\User\.gradle\caches\9.6.0\transforms\02a397da60af72a2d7596db74ef5b9e0\transformed\out\jars\classes.jar"
       resolved="artifacts:composeApp:unspecified"
-      folder="C:\Users\User\.gradle\caches\9.6.0\transforms\0281a3bcb67eafc858967c0c56afb9eb\transformed\out"
+      folder="C:\Users\User\.gradle\caches\9.6.0\transforms\02a397da60af72a2d7596db74ef5b9e0\transformed\out"
       manifest="AndroidManifest.xml"
       resFolder="res"
       assetsFolder="assets"

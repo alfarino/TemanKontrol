@@ -54,6 +54,8 @@
 -keep interface id.temankontrol.app.navigation.** { *; }
 -keep class id.temankontrol.app.domain.model.** { *; }
 -keep class id.temankontrol.app.data.backup.** { *; }
+-keep class id.temankontrol.app.data.remote.** { *; }
+-keep class id.temankontrol.app.data.sync.** { *; }
 -keep class id.temankontrol.app.data.reminder.** { *; }
 -keep class id.temankontrol.shared.dto.** { *; }
 -keep class id.temankontrol.composeapp.** { *; }

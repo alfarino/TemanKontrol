@@ -1,6 +1,6 @@
 # Setup Backend Supabase untuk Teman Kontrol
 
-Project URL: `https://hqtrpbagnosmrznjiiph.supabase.co`
+Project URL: `https://hgtrpbagnosmrznjijph.supabase.co`
 
 ## Langkah 1 — Jalankan Skema Database, RLS, Storage & RPC
 1. Buka **Supabase Dashboard → SQL Editor → New query**.

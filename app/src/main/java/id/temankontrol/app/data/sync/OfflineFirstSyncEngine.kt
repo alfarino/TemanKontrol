@@ -330,7 +330,7 @@ class OfflineFirstSyncEngine @Inject constructor(
         } catch (e: CloudApiException) {
             AppResult.Failure(AppError.Validation("auth", e.message))
         } catch (e: Exception) {
-            AppResult.Failure(AppError.Storage)
+            AppResult.Failure(AppError.Validation("auth", "Tidak dapat terhubung ke server cloud (${e.javaClass.simpleName}). Periksa koneksi internet Anda."))
         }
     }
 
@@ -353,7 +353,7 @@ class OfflineFirstSyncEngine @Inject constructor(
         } catch (e: CloudApiException) {
             AppResult.Failure(AppError.Validation("auth", e.message))
         } catch (e: Exception) {
-            AppResult.Failure(AppError.Storage)
+            AppResult.Failure(AppError.Validation("auth", "Tidak dapat terhubung ke server cloud (${e.javaClass.simpleName}). Periksa koneksi internet Anda."))
         }
     }
 

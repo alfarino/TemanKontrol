@@ -96,9 +96,10 @@ class SupabaseKmpApiClient(
     private val defaultApiKey: String = DEFAULT_ANON_KEY
 ) {
     companion object {
-        const val DEFAULT_BASE_URL = "https://hqtrpbagnosmrznjiiph.supabase.co"
+        const val DEFAULT_BASE_URL = "https://hgtrpbagnosmrznjijph.supabase.co"
         const val DEFAULT_ANON_KEY = "sb_publishable_seW-ToTABtcx7-lWasypgA_nZ13ij3p"
         private const val LEGACY_PRIVATE_HOST = "unand.tech"
+        private const val TYPO_SUPABASE_HOST = "hqtrpbagnosmrznjiiph"
     }
 
     private val json = Json {
@@ -114,7 +115,10 @@ class SupabaseKmpApiClient(
 
     private fun resolveBaseUrl(baseUrl: String): String {
         val trimmed = baseUrl.trim().trimEnd('/')
-        if (trimmed.isBlank() || trimmed.contains(LEGACY_PRIVATE_HOST, ignoreCase = true)) {
+        if (trimmed.isBlank() ||
+            trimmed.contains(LEGACY_PRIVATE_HOST, ignoreCase = true) ||
+            trimmed.contains(TYPO_SUPABASE_HOST, ignoreCase = true)
+        ) {
             return defaultBaseUrl.trimEnd('/')
         }
         return trimmed
