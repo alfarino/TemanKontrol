@@ -50,7 +50,7 @@ sealed interface KmpRoute {
     data object History : KmpRoute
     data object Settings : KmpRoute
     data object ReminderSettings : KmpRoute
-    data object Auth : KmpRoute
+    data class Auth(val fromOnboarding: Boolean = false) : KmpRoute
     data object AccountSync : KmpRoute
     data object Backup : KmpRoute
     data object About : KmpRoute
@@ -171,7 +171,11 @@ fun TemanKontrolCrossPlatformApp(
                 }
                 !state.noticeAccepted -> {
                     KmpNoticeScreen(
-                        onAccept = { store.acceptNotice() }
+                        onAccept = {
+                            store.acceptNotice()
+                            backStack.clear()
+                            backStack.add(KmpRoute.Auth(fromOnboarding = true))
+                        }
                     )
                 }
                 else -> {
@@ -300,19 +304,27 @@ fun TemanKontrolCrossPlatformApp(
                             onTriggerTestAlarm = onTriggerTestAlarm,
                             onBack = ::navigateBack
                         )
-                        KmpRoute.Auth -> KmpAuthScreen(
+                        is KmpRoute.Auth -> KmpAuthScreen(
                             store = store,
-                            onBack = ::navigateBack,
+                            onBack = if (r.fromOnboarding) null else ::navigateBack,
                             onAuthSuccess = {
                                 backStack.clear()
                                 backStack.add(KmpRoute.Home)
+                            },
+                            onContinueGuest = {
+                                if (r.fromOnboarding) {
+                                    backStack.clear()
+                                    backStack.add(KmpRoute.Home)
+                                } else {
+                                    navigateBack()
+                                }
                             }
                         )
                         KmpRoute.AccountSync -> KmpAccountSyncScreen(
                             state = state,
                             store = store,
                             onBack = ::navigateBack,
-                            onNavigateToLogin = { navigate(KmpRoute.Auth) },
+                            onNavigateToLogin = { navigate(KmpRoute.Auth()) },
                             onNavigateToBackup = { navigate(KmpRoute.Backup) }
                         )
                         KmpRoute.Backup -> KmpBackupScreen(
@@ -483,7 +495,7 @@ private fun KmpHomeScreen(
                 title = "Beranda",
                 actions = {
                     IconButton(onClick = {
-                        onNavigate(if (state.accountSession != null) KmpRoute.AccountSync else KmpRoute.Auth)
+                        onNavigate(if (state.accountSession != null) KmpRoute.AccountSync else KmpRoute.Auth())
                     }) {
                         Icon(
                             imageVector = if (state.accountSession != null) Icons.Default.CloudDone else Icons.Default.CloudQueue,

@@ -30,7 +30,7 @@ private enum class AuthMode {
 
 @Composable
 fun AuthScreen(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onAuthenticated: () -> Unit,
     onContinueGuest: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel()
@@ -60,7 +60,7 @@ fun AuthScreen(
 @Composable
 fun AuthContent(
     uiState: AccountUiState,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onClearFeedback: () -> Unit,
     onLogin: (email: String, password: String, serverUrl: String) -> Unit,
     onRegister: (displayName: String, email: String, password: String, privacyAccepted: Boolean, serverUrl: String) -> Unit,

@@ -16,6 +16,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
+import androidx.navigation.toRoute
 import id.temankontrol.app.R
 import id.temankontrol.app.feature.about.AboutScreen
 import id.temankontrol.app.feature.account.AccountSyncScreen
@@ -112,7 +113,7 @@ fun AppNavHost(
             composable<NoticeRoute> {
                 NoticeScreen(
                     onNavigateToHome = {
-                        navController.navigate(HomeRoute) {
+                        navController.navigate(LoginRoute(fromOnboarding = true)) {
                             popUpTo(NoticeRoute) { inclusive = true }
                         }
                     }
@@ -189,26 +190,41 @@ fun AppNavHost(
                     onNavigateToReminders = { navigateToTopLevel(navController, ReminderSettingsRoute) },
                     onNavigateToAbout = { navController.navigate(AboutRoute) },
                     onNavigateToAccount = { navController.navigate(AccountSyncRoute) },
-                    onNavigateToLogin = { navController.navigate(LoginRoute) }
+                    onNavigateToLogin = { navController.navigate(LoginRoute()) }
                 )
             }
 
-            composable<LoginRoute> {
+            composable<LoginRoute> { backStackEntry ->
+                val route = backStackEntry.toRoute<LoginRoute>()
                 AuthScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = if (route.fromOnboarding) null else ({ navController.popBackStack() }),
                     onAuthenticated = {
-                        navController.navigate(AccountSyncRoute) {
-                            popUpTo(LoginRoute) { inclusive = true }
+                        if (route.fromOnboarding) {
+                            navController.navigate(HomeRoute) {
+                                popUpTo<LoginRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.navigate(AccountSyncRoute) {
+                                popUpTo<LoginRoute> { inclusive = true }
+                            }
                         }
                     },
-                    onContinueGuest = { navController.popBackStack() }
+                    onContinueGuest = {
+                        if (route.fromOnboarding) {
+                            navController.navigate(HomeRoute) {
+                                popUpTo<LoginRoute> { inclusive = true }
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    }
                 )
             }
 
             composable<AccountSyncRoute> {
                 AccountSyncScreen(
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToLogin = { navController.navigate(LoginRoute) },
+                    onNavigateToLogin = { navController.navigate(LoginRoute()) },
                     onNavigateToBackup = { navController.navigate(BackupRoute) }
                 )
             }

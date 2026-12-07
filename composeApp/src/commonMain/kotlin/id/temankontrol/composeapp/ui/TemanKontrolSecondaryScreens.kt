@@ -821,8 +821,9 @@ fun KmpSummaryPreviewScreen(
 @Composable
 fun KmpAuthScreen(
     store: KmpAppStore,
-    onBack: () -> Unit,
-    onAuthSuccess: () -> Unit
+    onBack: (() -> Unit)?,
+    onAuthSuccess: () -> Unit,
+    onContinueGuest: (() -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(0) } // 0=login, 1=register, 2=reset
@@ -944,6 +945,16 @@ fun KmpAuthScreen(
                     TextButton(onClick = { mode = 0; errorMsg = null; infoMsg = null }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("Kembali ke Masuk")
                     }
+                }
+            }
+            if (onContinueGuest != null) {
+                HorizontalDivider(color = SharedThemeTokens.SubtleBorder)
+                OutlinedButton(
+                    onClick = onContinueGuest,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Lewati, gunakan secara lokal dulu")
                 }
             }
         }
@@ -1196,7 +1207,7 @@ fun KmpSettingsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().clickable { onNavigate(if (session != null) KmpRoute.AccountSync else KmpRoute.Auth) }
+                modifier = Modifier.fillMaxWidth().clickable { onNavigate(if (session != null) KmpRoute.AccountSync else KmpRoute.Auth()) }
             ) {
                 Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SharedThemeTokens.HeroTealStart, SharedThemeTokens.HeroTealEnd))).padding(18.dp)) {
                     Text(session?.displayName ?: "Mode Lokal (Tanpa Akun)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)

@@ -28,7 +28,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
-import id.temankontrol.app.data.local.DatabaseSeeder
 import id.temankontrol.app.data.reminder.ReminderNotificationHelper
 import id.temankontrol.app.data.sync.CloudAutoSyncCoordinator
 import id.temankontrol.app.domain.model.AppFontScale
@@ -47,9 +46,6 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
-
-    @Inject
-    lateinit var databaseSeeder: DatabaseSeeder
 
     @Inject
     lateinit var cloudAutoSyncCoordinator: CloudAutoSyncCoordinator
@@ -83,7 +79,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
             initialReady = true
-            databaseSeeder.seedSampleDataIfEmpty()
         }
 
         lifecycleScope.launch {

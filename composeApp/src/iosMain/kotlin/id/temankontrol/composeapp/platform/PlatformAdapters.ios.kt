@@ -31,9 +31,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.appendBytes
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.dateWithTimeIntervalSince1970
-import platform.Foundation.drawAtPoint
 import platform.Foundation.localTimeZone
-import platform.Foundation.secondsFromGMTForDate
 import platform.Foundation.stringWithContentsOfURL
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToURL
@@ -42,6 +40,7 @@ import platform.LocalAuthentication.LAPolicyDeviceOwnerAuthentication
 import platform.UIKit.UIFont
 import platform.UIKit.UIGraphicsPDFRenderer
 import platform.UIKit.UIGraphicsPDFRendererFormat
+import platform.UIKit.drawAtPoint
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNCalendarNotificationTrigger

@@ -24,7 +24,7 @@ object BackupRoute
 object ReminderSettingsRoute
 
 @Serializable
-object LoginRoute
+data class LoginRoute(val fromOnboarding: Boolean = false)
 
 @Serializable
 object AccountSyncRoute

@@ -334,6 +334,12 @@ class ComposeAppMultiplatformTest {
         val localStore = InMemoryKmpStore()
         val store = KmpAppStore(localStore = localStore, autoStartSyncLoop = false)
 
+        // Fresh install starts completely empty (no dummy data)
+        assertTrue(store.state.value.consultations.isEmpty())
+        assertTrue(store.state.value.questions.isEmpty())
+        assertTrue(store.state.value.notes.isEmpty())
+        assertTrue(store.state.value.followUps.isEmpty())
+
         assertEquals(KmpAppFontScale.NORMAL, KmpAppFontScale.fromNameOrDefault(store.state.value.appFontScale))
         store.setAppFontScale(KmpAppFontScale.EXTRA_LARGE)
         assertEquals(KmpAppFontScale.EXTRA_LARGE.name, store.state.value.appFontScale)

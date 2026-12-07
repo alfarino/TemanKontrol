@@ -77,46 +77,8 @@ class KmpAppStore(
 
         if (parsed != null) return parsed
 
-        // Seed 1 sample consultation for first-time empty offline exploration if never opened
-        val now = currentTimeMillis()
-        val sampleId = "c-sample-1"
-        val seeded = KmpLocalDatabaseState(
-            consultations = listOf(
-                SyncConsultationDto(
-                    id = sampleId,
-                    title = "Kontrol Poliklinik Penyakit Dalam",
-                    appointmentAtMillis = now + 2 * 86_400_000L,
-                    reason = "Evaluasi hasil lab rutin & penyesuaian dosis obat harian.",
-                    facilityName = "RSUP / Klinik Utama",
-                    providerName = "dr. Spesialis Penyakit Dalam",
-                    status = "SCHEDULED",
-                    createdAtMillis = now,
-                    updatedAtMillis = now
-                )
-            ),
-            questions = listOf(
-                SyncQuestionDto(
-                    id = "q-sample-1",
-                    consultationId = sampleId,
-                    text = "Apakah dosis obat pagi dan malam masih perlu disesuaikan berdasarkan hasil lab terbaru?",
-                    isPriority = true,
-                    isDiscussed = false,
-                    createdAtMillis = now,
-                    updatedAtMillis = now
-                ),
-                SyncQuestionDto(
-                    id = "q-sample-2",
-                    consultationId = sampleId,
-                    text = "Tanda-tanda apa yang perlu saya perhatikan di rumah dan kapan harus segera kontrol?",
-                    isPriority = false,
-                    isDiscussed = false,
-                    createdAtMillis = now,
-                    updatedAtMillis = now
-                )
-            )
-        )
-        localStore.saveStateJson(json.encodeToString(seeded))
-        return seeded
+        // Fresh install starts completely empty (no dummy data)
+        return KmpLocalDatabaseState()
     }
 
     private fun mutateState(
