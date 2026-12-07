@@ -25,25 +25,37 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Configure Gradle for Linux CI
+        run: |
+          chmod +x gradlew
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare Release Keystore (if configured in Secrets)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > app/release-key.jks
-          cat <<EOF > keystore.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release-key.jks
+            cat <<EOF > keystore.properties
           storeFile=release-key.jks
-          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.KEY_ALIAS }}
-          keyPassword=${{ secrets.KEY_PASSWORD }}
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
           EOF
+            echo "Release keystore configured from GitHub Secrets."
+          else
+            echo "No KEYSTORE_BASE64 secret configured; continuing with default release signing config."
+          fi
 
       - name: Run Unit Tests, Lint, and Assemble Release APK
         run: |
-          chmod +x gradlew
           ./gradlew :shared-dto:jvmTest :server:test :composeApp:jvmTest :composeApp:testAndroidHostTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease \
-            -Dorg.gradle.java.home="$JAVA_HOME" \
             --max-workers=2 --no-daemon
 
       - name: Upload Release APK Artifact

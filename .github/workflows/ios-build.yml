@@ -57,8 +57,6 @@ jobs:
 
       - name: Build Unsigned iOS Release Archive (.xcarchive -> .ipa)
         if: ${{ inputs.build_target == 'unsigned_ipa' || inputs.build_target == '' }}
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME }}
         run: |
           set -o pipefail
           mkdir -p build/ios
@@ -83,8 +81,6 @@ jobs:
 
       - name: Build iOS Simulator App (.app)
         if: ${{ inputs.build_target == 'simulator_app' }}
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME }}
         run: |
           set -o pipefail
           mkdir -p build/ios
