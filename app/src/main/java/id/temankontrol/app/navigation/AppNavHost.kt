@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.*
 import id.temankontrol.app.R
 import id.temankontrol.app.feature.about.AboutScreen
@@ -91,12 +91,8 @@ fun AppNavHost(
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
-                                navController.navigate(dest.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                if (!isSelected) {
+                                    navigateToTopLevel(navController, dest.route)
                                 }
                             },
                             icon = { Icon(dest.icon, contentDescription = null) },
@@ -132,7 +128,7 @@ fun AppNavHost(
                         navController.navigate(ConsultationWorkspaceRoute())
                     },
                     onNavigateToHistory = {
-                        navController.navigate(HistoryRoute)
+                        navigateToTopLevel(navController, HistoryRoute)
                     },
                     onNavigateToFollowUpCenter = {
                         navController.navigate(AllFollowUpsRoute)
@@ -141,7 +137,7 @@ fun AppNavHost(
                         navController.navigate(AccountSyncRoute)
                     },
                     onNavigateToReminders = {
-                        navController.navigate(ReminderSettingsRoute)
+                        navigateToTopLevel(navController, ReminderSettingsRoute)
                     },
                     onNavigateToBackup = {
                         navController.navigate(BackupRoute)
@@ -175,22 +171,22 @@ fun AppNavHost(
                         navController.navigate(NoticeRoute)
                     },
                     onNavigateToSettings = {
-                        navController.navigate(SettingsRoute)
+                        navigateToTopLevel(navController, SettingsRoute)
                     },
                     onNavigateToBackup = {
                         navController.navigate(BackupRoute)
                     },
                     onNavigateToReminders = {
-                        navController.navigate(ReminderSettingsRoute)
+                        navigateToTopLevel(navController, ReminderSettingsRoute)
                     }
                 )
             }
 
             composable<SettingsRoute> {
                 SettingsScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navigateToTopLevel(navController, HomeRoute) },
                     onNavigateToBackup = { navController.navigate(BackupRoute) },
-                    onNavigateToReminders = { navController.navigate(ReminderSettingsRoute) },
+                    onNavigateToReminders = { navigateToTopLevel(navController, ReminderSettingsRoute) },
                     onNavigateToAbout = { navController.navigate(AboutRoute) },
                     onNavigateToAccount = { navController.navigate(AccountSyncRoute) },
                     onNavigateToLogin = { navController.navigate(LoginRoute) }
@@ -225,17 +221,16 @@ fun AppNavHost(
 
             composable<ReminderSettingsRoute> {
                 ReminderSettingsScreen(
-                    onNavigateBack = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate(HomeRoute)
-                        }
-                    }
+                    onNavigateBack = null
                 )
             }
 
             composable<ConsultationWorkspaceRoute> {
                 ConsultationWorkspaceScreen(
                     onNavigateBack = { navController.popBackStack() },
+                    onNewConsultationSaved = {
+                        navigateToTopLevel(navController, HistoryRoute)
+                    },
                     onNavigateToNotes = { id ->
                         navController.navigate(NoteRoute(consultationId = id))
                     },
@@ -293,7 +288,7 @@ fun AppNavHost(
                         navController.navigate(ConsultationWorkspaceRoute(id = id))
                     },
                     onNavigateToHistory = {
-                        navController.navigate(HistoryRoute)
+                        navigateToTopLevel(navController, HistoryRoute)
                     },
                     onCreateConsultationFromFollowUp = { item ->
                         navController.navigate(
@@ -329,6 +324,27 @@ fun AppNavHost(
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
+        }
+    }
+}
+
+private fun navigateToTopLevel(navController: NavHostController, route: Any) {
+    if (route is HomeRoute) {
+        val popped = navController.popBackStack<HomeRoute>(inclusive = false)
+        if (!popped) {
+            navController.navigate(HomeRoute) {
+                popUpTo(0) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    } else {
+        navController.navigate(route) {
+            popUpTo<HomeRoute> {
+                inclusive = false
+                saveState = false
+            }
+            launchSingleTop = true
+            restoreState = false
         }
     }
 }

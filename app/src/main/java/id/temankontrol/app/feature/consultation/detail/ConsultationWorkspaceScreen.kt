@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ConsultationWorkspaceScreen(
     onNavigateBack: () -> Unit,
+    onNewConsultationSaved: () -> Unit,
     onNavigateToNotes: (String) -> Unit,
     onNavigateToFollowUps: (String) -> Unit,
     onNavigateToSummary: (String) -> Unit,
@@ -61,17 +62,10 @@ fun ConsultationWorkspaceScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var selectedStep by remember(uiState.activeConsultationId == null) {
-        mutableIntStateOf(
-            when (uiState.consultation?.status) {
-                ConsultationStatus.COMPLETED -> 2
-                else -> 0
-            }
-        )
-    }
+    var selectedStep by remember { mutableIntStateOf(0) }
     var initialStepApplied by remember { mutableStateOf(false) }
-    LaunchedEffect(uiState.consultation?.id?.value, uiState.consultation?.status) {
-        if (!initialStepApplied && uiState.consultation != null) {
+    LaunchedEffect(uiState.isCreationFlow, uiState.consultation?.id?.value, uiState.consultation?.status) {
+        if (!uiState.isCreationFlow && !initialStepApplied && uiState.consultation != null) {
             initialStepApplied = true
             if (uiState.consultation?.status == ConsultationStatus.COMPLETED) {
                 selectedStep = 2
@@ -86,7 +80,7 @@ fun ConsultationWorkspaceScreen(
     var showUnansweredGuardDialog by remember { mutableStateOf(false) }
     var questionToDefer by remember { mutableStateOf<Question?>(null) }
     var questionToDelete by remember { mutableStateOf<Question?>(null) }
-    var pendingStepAfterPermission by remember { mutableStateOf<Int?>(null) }
+    var pendingCommitAfterPermission by remember { mutableStateOf(false) }
     var stepOneSavedFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(stepOneSavedFeedback) {
@@ -96,7 +90,38 @@ fun ConsultationWorkspaceScreen(
         }
     }
 
-    val performStepOneSave: (Int?) -> Unit = { targetStep ->
+    val performCommitNewConsultation: () -> Unit = {
+        viewModel.commitNewConsultation(
+            onSaved = { onNewConsultationSaved() },
+            onError = { msg ->
+                if (selectedStep != 0) selectedStep = 0
+                scope.launch { snackbarHostState.showBriefSnackbar(msg) }
+            }
+        )
+    }
+
+    val notifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        if (pendingCommitAfterPermission) {
+            pendingCommitAfterPermission = false
+            performCommitNewConsultation()
+        }
+    }
+
+    val commitNewConsultationWithPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingCommitAfterPermission = true
+            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            performCommitNewConsultation()
+        }
+    }
+
+    val performSavedStepOneUpdate: (Int?) -> Unit = { targetStep ->
         viewModel.saveStepOne(
             onSaved = {
                 if (targetStep != null) {
@@ -111,36 +136,20 @@ fun ConsultationWorkspaceScreen(
         )
     }
 
-    val notifLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        val pending = pendingStepAfterPermission
-        pendingStepAfterPermission = null
-        performStepOneSave(pending)
-    }
-
-    val saveStepOneWithPermission: (Int?) -> Unit = { targetStep ->
-        if (uiState.isNewConsultation &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingStepAfterPermission = targetStep
-            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            performStepOneSave(targetStep)
-        }
-    }
-
     val attemptNavigateToStep: (Int) -> Unit = { target ->
         when {
             target == selectedStep -> Unit
-            uiState.isNewConsultation -> {
-                // Save Step 1 first, then move to Step 2 (or Step 3 if user clicked 3)
-                saveStepOneWithPermission(if (target == 2) 1 else target)
+            uiState.isCreationFlow -> {
+                if (target == 1) {
+                    if (viewModel.validateStepOne()) {
+                        selectedStep = 1
+                    }
+                } else {
+                    selectedStep = 0
+                }
             }
             selectedStep == 0 && uiState.form.isDirty -> {
-                saveStepOneWithPermission(target)
+                performSavedStepOneUpdate(target)
             }
             target == 2 && selectedStep == 1 && uiState.unansweredQuestions.isNotEmpty() -> {
                 showUnansweredGuardDialog = true
@@ -152,7 +161,9 @@ fun ConsultationWorkspaceScreen(
     }
 
     val handleBack = {
-        if (uiState.form.isDirty) {
+        if (uiState.isCreationFlow && selectedStep == 1) {
+            selectedStep = 0
+        } else if (uiState.form.isDirty || (uiState.isCreationFlow && uiState.questions.isNotEmpty())) {
             showUnsavedDialog = true
         } else {
             onNavigateBack()
@@ -289,16 +300,16 @@ fun ConsultationWorkspaceScreen(
     // Inline Question Form Bottom Sheet & 20-Suggestion Catalog (preserved from QuestionScreen)
     val editor = uiState.questionEditor
     val activeCid = uiState.activeConsultationId
-    if (editor.showAddDialog && activeCid != null) {
+    if (editor.showAddDialog && (uiState.isCreationFlow || activeCid != null)) {
         val editingAttachments = editor.editingQuestion?.let {
             uiState.attachmentsByQuestion[it.id].orEmpty()
         }.orEmpty()
         QuestionFormBottomSheet(
-            consultationId = activeCid,
+            consultationId = activeCid ?: "draft",
             text = editor.inputText,
             isPriority = editor.inputIsPriority,
             answer = editor.inputAnswer,
-            isEditing = editor.editingQuestion != null,
+            isEditing = editor.editingQuestion != null && !uiState.isCreationFlow,
             errorMessage = editor.inputError,
             showClosedHint = editor.showClosedQuestionHint,
             editingAttachments = editingAttachments,
@@ -340,8 +351,8 @@ fun ConsultationWorkspaceScreen(
     AppScaffold(
         topBar = {
             AppTopBar(
-                title = if (uiState.isNewConsultation) {
-                    "Kunjungan Baru"
+                title = if (uiState.isCreationFlow) {
+                    "Tambah Kunjungan"
                 } else {
                     uiState.consultation?.title ?: "Detail Kunjungan"
                 },
@@ -349,7 +360,7 @@ fun ConsultationWorkspaceScreen(
                 actions = {
                     val cid = uiState.activeConsultationId
                     val consultation = uiState.consultation
-                    if (cid != null && consultation != null) {
+                    if (!uiState.isCreationFlow && cid != null && consultation != null) {
                         IconButton(onClick = { onNavigateToSummary(cid) }) {
                             Icon(Icons.Default.Share, contentDescription = "Bagikan")
                         }
@@ -445,10 +456,10 @@ fun ConsultationWorkspaceScreen(
                         .padding(padding)
                         .imePadding()
                 ) {
-                    // Clean underline 3-step tabs (anti-slop: no boxed number-in-circle cards)
+                    // 2 tabs in Creation Flow, 3 tabs in Saved Consultation Flow
                     WorkspaceStepTabRow(
                         selectedStep = selectedStep,
-                        isLocked = uiState.isNewConsultation,
+                        isCreationFlow = uiState.isCreationFlow,
                         onSelectStep = attemptNavigateToStep
                     )
 
@@ -470,7 +481,7 @@ fun ConsultationWorkspaceScreen(
                                 onProviderChange = viewModel::onProviderChange,
                                 onDateChange = viewModel::onDateChange,
                                 onTimeChange = viewModel::onTimeChange,
-                                onSaveOnly = { saveStepOneWithPermission(null) },
+                                onSaveOnly = { performSavedStepOneUpdate(null) },
                                 onNextStep = { attemptNavigateToStep(1) }
                             )
 
@@ -492,7 +503,8 @@ fun ConsultationWorkspaceScreen(
                                 onDeleteAttachment = viewModel::deleteAttachment,
                                 onUpdateAttachmentCaption = viewModel::updateAttachmentCaption,
                                 onPreviousStep = { selectedStep = 0 },
-                                onNextStep = { attemptNavigateToStep(2) }
+                                onNextStep = { attemptNavigateToStep(2) },
+                                onCommitNewConsultation = commitNewConsultationWithPermission
                             )
 
                             else -> WorkspaceStepThreeResults(
@@ -547,41 +559,32 @@ fun ConsultationWorkspaceScreen(
 @Composable
 private fun WorkspaceStepTabRow(
     selectedStep: Int,
-    isLocked: Boolean,
+    isCreationFlow: Boolean,
     onSelectStep: (Int) -> Unit
 ) {
-    val tabs = listOf("1 · Persiapan", "2 · Saat Kontrol", "3 · Hasil")
+    val tabs = if (isCreationFlow) {
+        listOf("1 · Persiapan", "2 · Saat Kontrol")
+    } else {
+        listOf("1 · Persiapan", "2 · Saat Kontrol", "3 · Hasil")
+    }
+    val safeSelected = selectedStep.coerceIn(0, tabs.lastIndex)
     PrimaryTabRow(
-        selectedTabIndex = selectedStep,
+        selectedTabIndex = safeSelected,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.primary
     ) {
         tabs.forEachIndexed { index, label ->
-            val locked = isLocked && index > 0
             Tab(
-                selected = selectedStep == index,
+                selected = safeSelected == index,
                 onClick = { onSelectStep(index) },
                 text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (locked) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                            )
-                        }
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selectedStep == index) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (safeSelected == index) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             )
         }
@@ -795,14 +798,19 @@ private fun WorkspaceStepTwoQuestions(
     onDeleteAttachment: (Attachment) -> Unit,
     onUpdateAttachmentCaption: (String, String?) -> Unit,
     onPreviousStep: () -> Unit,
-    onNextStep: () -> Unit
+    onNextStep: () -> Unit,
+    onCommitNewConsultation: () -> Unit
 ) {
     val total = uiState.questions.size
     val answered = uiState.answeredQuestionsCount
     val deferred = uiState.deferredQuestionsCount
-    val progressLabel = buildString {
-        append("$answered/$total terjawab")
-        if (deferred > 0) append(" · $deferred ditindaklanjuti")
+    val progressLabel = if (uiState.isCreationFlow) {
+        "$total pertanyaan disiapkan"
+    } else {
+        buildString {
+            append("$answered/$total terjawab")
+            if (deferred > 0) append(" · $deferred ditindaklanjuti")
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -865,20 +873,28 @@ private fun WorkspaceStepTwoQuestions(
             }
         } else {
             uiState.questions.forEach { q ->
-                WorkspaceQuestionCard(
-                    question = q,
-                    attachments = uiState.attachmentsByQuestion[q.id].orEmpty(),
-                    consultationId = consultationId,
-                    onToggleDiscussed = { onToggleDiscussed(q.id, it) },
-                    onSaveAnswer = { ans -> onSaveAnswer(q.id, ans) },
-                    onEdit = { onEditQuestion(q) },
-                    onDefer = { onDeferQuestion(q) },
-                    onDelete = { onDeleteQuestion(q) },
-                    onAddPhoto = { cap, uri -> onAddPhoto(q.id, cap, uri) },
-                    onAddVoice = { dur, cap, uri -> onAddVoice(q.id, dur, cap, uri) },
-                    onDeleteAttachment = onDeleteAttachment,
-                    onUpdateAttachmentCaption = onUpdateAttachmentCaption
-                )
+                if (uiState.isCreationFlow) {
+                    DraftQuestionCard(
+                        question = q,
+                        onEdit = { onEditQuestion(q) },
+                        onDelete = { onDeleteQuestion(q) }
+                    )
+                } else {
+                    WorkspaceQuestionCard(
+                        question = q,
+                        attachments = uiState.attachmentsByQuestion[q.id].orEmpty(),
+                        consultationId = consultationId,
+                        onToggleDiscussed = { onToggleDiscussed(q.id, it) },
+                        onSaveAnswer = { ans -> onSaveAnswer(q.id, ans) },
+                        onEdit = { onEditQuestion(q) },
+                        onDefer = { onDeferQuestion(q) },
+                        onDelete = { onDeleteQuestion(q) },
+                        onAddPhoto = { cap, uri -> onAddPhoto(q.id, cap, uri) },
+                        onAddVoice = { dur, cap, uri -> onAddVoice(q.id, dur, cap, uri) },
+                        onDeleteAttachment = onDeleteAttachment,
+                        onUpdateAttachmentCaption = onUpdateAttachmentCaption
+                    )
+                }
             }
         }
 
@@ -900,16 +916,99 @@ private fun WorkspaceStepTwoQuestions(
                 Text("Persiapan")
             }
 
-            Button(
-                onClick = onNextStep,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .weight(1.3f)
-                    .height(48.dp)
-            ) {
-                Text("Tahap 3: Hasil & Aksi", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            if (uiState.isCreationFlow) {
+                Button(
+                    onClick = onCommitNewConsultation,
+                    enabled = !uiState.form.isSubmitting,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(48.dp)
+                ) {
+                    if (uiState.form.isSubmitting) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Simpan Kunjungan", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onNextStep,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(48.dp)
+                ) {
+                    Text("Tahap 3: Hasil & Aksi", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftQuestionCard(
+    question: Question,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (question.isPriority) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+            }
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (question.isPriority) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "Prioritas",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = question.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+                Icon(Icons.Default.Edit, contentDescription = "Ubah", modifier = Modifier.size(18.dp))
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Hapus",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -1072,12 +1171,22 @@ private fun WorkspaceQuestionCard(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = question.answer,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier.padding(10.dp)
-                    )
+                    ) {
+                        Text(
+                            text = "Catatan Jawaban",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = question.answer,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
 
@@ -1085,7 +1194,7 @@ private fun WorkspaceQuestionCard(
                 OutlinedTextField(
                     value = answerDraft,
                     onValueChange = { answerDraft = it },
-                    label = { Text("Jawaban") },
+                    label = { Text("Catatan Jawaban") },
                     minLines = 2,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()

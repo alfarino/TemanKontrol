@@ -3,12 +3,10 @@ package id.temankontrol.app.feature.settings
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,12 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,12 +30,9 @@ import id.temankontrol.app.core.designsystem.component.AppScaffold
 import id.temankontrol.app.core.designsystem.component.AppTopBar
 import id.temankontrol.app.core.designsystem.component.DateUtils
 import id.temankontrol.app.core.designsystem.component.SectionCard
+import id.temankontrol.app.domain.model.AppFontScale
 import id.temankontrol.app.domain.model.AppLockTimeout
 import id.temankontrol.app.feature.lock.AppLockOverlay
-import id.temankontrol.app.ui.theme.HeroTealEndDark
-import id.temankontrol.app.ui.theme.HeroTealEndLight
-import id.temankontrol.app.ui.theme.HeroTealStartDark
-import id.temankontrol.app.ui.theme.HeroTealStartLight
 
 @Composable
 fun SettingsScreen(
@@ -78,6 +72,7 @@ fun SettingsScreen(
         onToggleAppLock = viewModel::setAppLockEnabled,
         onSelectTimeout = viewModel::setAppLockTimeout,
         onToggleSecureScreen = viewModel::setSecureScreen,
+        onSelectFontScale = viewModel::setAppFontScale,
         onPreviewLockScreen = { showLockPreview = true }
     )
 }
@@ -92,16 +87,13 @@ fun SettingsContent(
     onToggleAppLock: (Boolean) -> Unit,
     onSelectTimeout: (AppLockTimeout) -> Unit,
     onToggleSecureScreen: (Boolean) -> Unit,
+    onSelectFontScale: (AppFontScale) -> Unit = {},
     onPreviewLockScreen: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToAbout: () -> Unit = {},
     onNavigateToAccount: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {}
 ) {
-    val isDark = isSystemInDarkTheme()
-    val gradientStart = if (isDark) HeroTealStartDark else HeroTealStartLight
-    val gradientEnd = if (isDark) HeroTealEndDark else HeroTealEndLight
-
     AppScaffold(
         topBar = {
             AppTopBar(
@@ -118,60 +110,50 @@ fun SettingsContent(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 0. Kartu Profil, Mode Offline-First & Cloud Sync unand.tech (v3.0)
+            // 0. Kartu Profil & Akun
             val session = uiState.accountSession
-            Card(
-                shape = RoundedCornerShape(20.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (session != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(onClick = if (session != null) onNavigateToAccount else onNavigateToLogin)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(gradientStart, gradientEnd)))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.2f))
-                        ) {
-                            Icon(
-                                imageVector = if (session != null) Icons.Default.VerifiedUser else Icons.Default.AccountCircle,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = session?.displayName ?: "Mode Lokal (Tanpa Akun)",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = if (session != null) {
-                                    "${session.email} • Tersambung ke Cloud"
-                                } else {
-                                    "Ketuk untuk Masuk / Daftar akun pemulihan cloud"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.9f)
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = Color.White
+                    Icon(
+                        imageVector = if (session != null) Icons.Default.VerifiedUser else Icons.Default.AccountCircle,
+                        contentDescription = null,
+                        tint = if (session != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = session?.displayName ?: "Mode Lokal",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = session?.email ?: "Masuk atau daftar akun cloud",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -202,6 +184,86 @@ fun SettingsContent(
                 subtitle = "$activeCount pengingat aktif • Mode Alarm ${if (uiState.reminderSettings.alarmSoundModeEnabled) "Berbunyi Nyaring" else "Notifikasi"}",
                 onClick = onNavigateToReminders
             )
+
+            // 2b. Ukuran Teks (DEC-053)
+            SectionCard(
+                title = "Ukuran Teks"
+            ) {
+                Text(
+                    text = "Atur besar huruf untuk seluruh aplikasi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AppFontScale.entries.forEach { option ->
+                        val selected = uiState.appFontScale == option
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            },
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onSelectFontScale(option) }
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = option.percentLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Pratinjau: Jadwal kontrol besok pukul 09.00",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
 
             // 3. Keamanan & Kunci Aplikasi (F-14)
             SectionCard(

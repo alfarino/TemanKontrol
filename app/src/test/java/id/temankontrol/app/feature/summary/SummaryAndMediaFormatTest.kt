@@ -73,7 +73,7 @@ class SummaryAndMediaFormatTest {
         assertTrue(text.contains("Kontrol Hipertensi"))
         assertFalse(text.contains("dr. Budi"))
         assertTrue(text.contains("Bagaimana target tensi saya?"))
-        assertTrue(text.contains("Di bawah 130/80 mmHg."))
+        assertTrue(text.contains("Catatan Jawaban: Di bawah 130/80 mmHg."))
         assertTrue(text.contains("Tensi membaik"))
         assertTrue(text.contains("Cek lab bulan depan"))
         assertTrue(text.contains(disclaimer))

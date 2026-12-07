@@ -16,12 +16,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import id.temankontrol.composeapp.data.KmpActionOutcome
@@ -95,7 +97,7 @@ fun KmpQuestionManagerScreen(
                     Checkbox(checked = qPriority, onCheckedChange = { qPriority = it })
                     Text("Tandai sebagai Pertanyaan Prioritas")
                 }
-                OutlinedTextField(value = qAnswer, onValueChange = { qAnswer = it }, label = { Text("Jawaban / Catatan (Opsional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = qAnswer, onValueChange = { qAnswer = it }, label = { Text("Catatan Jawaban (Opsional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
                         when (val res = store.saveQuestion(consultationId, editingQuestion?.id, qText, qPriority, qAnswer)) {
@@ -140,7 +142,7 @@ fun KmpQuestionManagerScreen(
                         if (!q.answer.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFF3F8F8), modifier = Modifier.fillMaxWidth()) {
-                                Text("Jawaban: ${q.answer}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+                                Text("Catatan Jawaban: ${q.answer}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -414,7 +416,7 @@ fun KmpConsultationModeScreen(
                                 OutlinedTextField(
                                     value = answerDraft,
                                     onValueChange = { answerDraft = it },
-                                    label = { Text("Jawaban dokter") },
+                                    label = { Text("Catatan Jawaban") },
                                     minLines = 2,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -840,12 +842,6 @@ fun KmpAuthScreen(
         containerColor = SharedThemeTokens.PorcelainMint
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (mode != 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = mode == 0, onClick = { mode = 0; errorMsg = null }, label = { Text("Masuk") }, modifier = Modifier.weight(1f))
-                    FilterChip(selected = mode == 1, onClick = { mode = 1; errorMsg = null }, label = { Text("Daftar Baru") }, modifier = Modifier.weight(1f))
-                }
-            }
             if (errorMsg != null) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(errorMsg!!, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
@@ -922,8 +918,33 @@ fun KmpAuthScreen(
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                 else Text(when (mode) { 1 -> "Daftar & Amankan"; 2 -> "Simpan Sandi Baru"; else -> "Masuk & Pulihkan" }, fontWeight = FontWeight.Bold)
             }
-            TextButton(onClick = { mode = if (mode == 2) 0 else 2; errorMsg = null }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (mode == 2) "Kembali ke Masuk" else "Lupa kata sandi?")
+            when (mode) {
+                0 -> {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                            Text("Belum punya akun?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { mode = 1; errorMsg = null; infoMsg = null }) {
+                                Text("Daftar", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        TextButton(onClick = { mode = 2; errorMsg = null; infoMsg = null }) {
+                            Text("Lupa kata sandi?")
+                        }
+                    }
+                }
+                1 -> {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                        Text("Sudah punya akun?", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { mode = 0; errorMsg = null; infoMsg = null }) {
+                            Text("Masuk", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                else -> {
+                    TextButton(onClick = { mode = 0; errorMsg = null; infoMsg = null }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("Kembali ke Masuk")
+                    }
+                }
             }
         }
     }
@@ -1180,6 +1201,54 @@ fun KmpSettingsScreen(
                 Column(modifier = Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(SharedThemeTokens.HeroTealStart, SharedThemeTokens.HeroTealEnd))).padding(18.dp)) {
                     Text(session?.displayName ?: "Mode Lokal (Tanpa Akun)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
                     Text(if (session != null) "${session.email} • Tersambung ke Cloud" else "Ketuk untuk Masuk / Daftar akun cloud", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+                }
+            }
+            val activeFontScale = KmpAppFontScale.fromNameOrDefault(state.appFontScale)
+            KmpSectionCard(title = "Ukuran Teks") {
+                Text("Atur besar huruf untuk seluruh aplikasi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    KmpAppFontScale.entries.forEach { option ->
+                        val selected = activeFontScale == option
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color(0xFFF3F8F8),
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) SharedThemeTokens.HeroTealStart else SharedThemeTokens.SubtleBorder
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { store.setAppFontScale(option) }
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = option.percentLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) SharedThemeTokens.HeroTealStart else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFF3F8F8), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Pratinjau: Jadwal kontrol besok pukul 09.00",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
                 }
             }
             KmpSectionCard(title = "Keamanan & Privasi") {

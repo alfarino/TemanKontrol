@@ -20,9 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import id.temankontrol.composeapp.data.KmpActionOutcome
 import id.temankontrol.composeapp.data.KmpAppStore
@@ -113,12 +115,26 @@ fun TemanKontrolCrossPlatformApp(
         }
     }
 
+    fun navigateToHistoryClean() {
+        backStack.clear()
+        backStack.add(KmpRoute.Home)
+        backStack.add(KmpRoute.History)
+    }
+
     fun navigateBack() {
         if (backStack.size > 1) {
             backStack.removeAt(backStack.lastIndex)
         }
     }
 
+    val baseDensity = LocalDensity.current
+    val appFontScale = KmpAppFontScale.fromNameOrDefault(state.appFontScale)
+    val effectiveDensity = Density(
+        density = baseDensity.density,
+        fontScale = (baseDensity.fontScale * appFontScale.scaleFactor).coerceIn(0.85f, 2.0f)
+    )
+
+    CompositionLocalProvider(LocalDensity provides effectiveDensity) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = SharedThemeTokens.HeroTealStart,
@@ -183,6 +199,7 @@ fun TemanKontrolCrossPlatformApp(
                             store = store,
                             mediaActions = mediaActions,
                             onBack = ::navigateBack,
+                            onNewConsultationSaved = ::navigateToHistoryClean,
                             onNavigate = ::navigate,
                             onDeleted = { navigateBack() }
                         )
@@ -193,6 +210,7 @@ fun TemanKontrolCrossPlatformApp(
                             store = store,
                             mediaActions = mediaActions,
                             onBack = ::navigateBack,
+                            onNewConsultationSaved = ::navigateToHistoryClean,
                             onNavigate = ::navigate,
                             onDeleted = { navigateBack() }
                         )
@@ -248,7 +266,7 @@ fun TemanKontrolCrossPlatformApp(
                             store = store,
                             onBack = ::navigateBack,
                             onOpenConsultation = { id -> navigate(KmpRoute.ConsultationDetail(id)) },
-                            onOpenHistory = { navigate(KmpRoute.History) },
+                            onOpenHistory = ::navigateToHistoryClean,
                             onCreateConsultationFromFollowUp = { action, consult ->
                                 navigate(
                                     KmpRoute.ConsultationForm(
@@ -308,6 +326,7 @@ fun TemanKontrolCrossPlatformApp(
                 }
             }
         }
+    }
     }
 }
 
@@ -755,15 +774,41 @@ private fun KmpConsultationWorkspaceScreen(
     store: KmpAppStore,
     mediaActions: PlatformMediaActions,
     onBack: () -> Unit,
+    onNewConsultationSaved: () -> Unit,
     onNavigate: (KmpRoute) -> Unit,
     onDeleted: () -> Unit
 ) {
-    var activeId by remember(initialConsultationId) { mutableStateOf(initialConsultationId) }
+    val isCreationFlow = initialConsultationId == null
+    val activeId = initialConsultationId
     val consultation = activeId?.let { id -> state.consultations.find { it.id == id } }
     val sourceConsultation = sourceConsultationId?.let { id -> state.consultations.find { it.id == id } }
     val sourceOpenFollowUps = remember(sourceConsultationId, state.followUps) {
         if (sourceConsultationId == null) emptyList()
         else state.followUps.filter { it.consultationId == sourceConsultationId && !it.isCompleted }.map { it.text }
+    }
+    var draftQuestions by remember(initialConsultationId, sourceConsultationId) {
+        val preloaded = if (isCreationFlow && sourceConsultationId != null) {
+            val now = currentTimeMillis()
+            val seen = mutableSetOf<String>()
+            state.questions
+                .filter { it.consultationId == sourceConsultationId && (!it.isDiscussed || it.answer?.trim()?.startsWith(KMP_DEFERRED_PREFIX) == true) }
+                .filter { seen.add(KmpValidation.normalizeDuplicate(it.text)) }
+                .mapIndexed { i, q ->
+                    SyncQuestionDto(
+                        id = "draft-$now-$i",
+                        consultationId = "draft",
+                        text = q.text,
+                        isPriority = q.isPriority,
+                        isDiscussed = false,
+                        createdAtMillis = now + i,
+                        updatedAtMillis = now + i
+                    )
+                }
+                .sortedWith(compareByDescending<SyncQuestionDto> { it.isPriority }.thenBy { it.createdAtMillis })
+        } else {
+            emptyList()
+        }
+        mutableStateOf(preloaded)
     }
 
     val initMillis = remember(initialConsultationId, sourceConsultationId, prefillDueDateMillis) {
@@ -815,7 +860,6 @@ private fun KmpConsultationWorkspaceScreen(
     var formDirty by remember(initialConsultationId) { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var stepOneSaved by remember { mutableStateOf(false) }
-    var autoCarryOverDone by remember { mutableStateOf(false) }
 
     var currentStep by remember(initialConsultationId) {
         mutableStateOf(
@@ -856,10 +900,14 @@ private fun KmpConsultationWorkspaceScreen(
         }
     }
 
-    val questions = activeId?.let { cid ->
-        state.questions.filter { it.consultationId == cid }
-            .sortedWith(compareByDescending<SyncQuestionDto> { it.isPriority }.thenBy { it.createdAtMillis })
-    }.orEmpty()
+    val questions = if (isCreationFlow) {
+        draftQuestions
+    } else {
+        activeId?.let { cid ->
+            state.questions.filter { it.consultationId == cid }
+                .sortedWith(compareByDescending<SyncQuestionDto> { it.isPriority }.thenBy { it.createdAtMillis })
+        }.orEmpty()
+    }
     val note = activeId?.let { cid -> state.notes.find { it.consultationId == cid } }
     val followUps = activeId?.let { cid -> state.followUps.filter { it.consultationId == cid } }.orEmpty()
     val attachments = activeId?.let { cid -> state.attachments.filter { it.consultationId == cid } }.orEmpty()
@@ -869,34 +917,59 @@ private fun KmpConsultationWorkspaceScreen(
     val answeredCount = questions.count { it.isDiscussed && it.answer?.trim()?.startsWith(KMP_DEFERRED_PREFIX) != true }
     val carryOverEligible = questions.filter { !it.isDiscussed || it.answer?.trim()?.startsWith(KMP_DEFERRED_PREFIX) == true }
 
-    fun saveStepOne(targetStep: Int?) {
+    fun validateStepOne(): Boolean {
+        val err = KmpValidation.validateConsultation(title, reason, facility.ifBlank { null }, provider.ifBlank { null })
+        formError = err
+        return err == null
+    }
+
+    fun saveExistingStepOne(targetStep: Int?) {
+        val cid = activeId ?: return
         val atMillis = KmpDateUtils.fromLocalParts(year, month, day, hour, minute)
-        when (val res = store.saveConsultation(activeId, title, atMillis, reason, facility.ifBlank { null }, provider.ifBlank { null })) {
+        when (val res = store.saveConsultation(cid, title, atMillis, reason, facility.ifBlank { null }, provider.ifBlank { null })) {
             is KmpActionOutcome.Ok -> {
-                val savedId = res.data
-                val wasNew = activeId == null
-                activeId = savedId
                 formDirty = false
                 formError = null
-                if (wasNew && sourceConsultationId != null && !autoCarryOverDone) {
-                    autoCarryOverDone = true
-                    store.carryOverUnfinishedQuestions(sourceConsultationId, savedId)
-                }
-                if (targetStep != null) {
-                    currentStep = targetStep
-                } else {
-                    stepOneSaved = true
-                }
+                if (targetStep != null) currentStep = targetStep else stepOneSaved = true
             }
             is KmpActionOutcome.Err -> formError = res.message
+        }
+    }
+
+    fun commitNewConsultation() {
+        if (!validateStepOne()) {
+            currentStep = 0
+            return
+        }
+        val atMillis = KmpDateUtils.fromLocalParts(year, month, day, hour, minute)
+        when (val res = store.saveConsultation(null, title, atMillis, reason, facility.ifBlank { null }, provider.ifBlank { null })) {
+            is KmpActionOutcome.Ok -> {
+                val newId = res.data
+                draftQuestions.forEach { q ->
+                    store.saveQuestion(newId, null, q.text, q.isPriority, q.answer)
+                }
+                formDirty = false
+                formError = null
+                onNewConsultationSaved()
+            }
+            is KmpActionOutcome.Err -> {
+                formError = res.message
+                currentStep = 0
+            }
         }
     }
 
     fun attemptStep(target: Int) {
         when {
             target == currentStep -> Unit
-            activeId == null -> saveStepOne(if (target == 2) 1 else target)
-            currentStep == 0 && formDirty -> saveStepOne(target)
+            isCreationFlow -> {
+                if (target == 1) {
+                    if (validateStepOne()) currentStep = 1
+                } else {
+                    currentStep = 0
+                }
+            }
+            currentStep == 0 && formDirty -> saveExistingStepOne(target)
             target == 2 && currentStep == 1 && unansweredCount > 0 -> showUnansweredGuard = true
             else -> currentStep = target
         }
@@ -976,7 +1049,7 @@ private fun KmpConsultationWorkspaceScreen(
         )
     }
 
-    if (showQuestionDialog && activeId != null) {
+    if (showQuestionDialog && (isCreationFlow || activeId != null)) {
         AlertDialog(
             onDismissRequest = { showQuestionDialog = false; qInputError = null },
             title = { Text(if (editingQuestion == null) "Tambah Pertanyaan" else "Ubah Pertanyaan", fontWeight = FontWeight.Bold) },
@@ -1014,15 +1087,51 @@ private fun KmpConsultationWorkspaceScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    when (val res = store.saveQuestion(activeId!!, editingQuestion?.id, qInputText, qInputPriority, editingQuestion?.answer)) {
-                        is KmpActionOutcome.Ok -> {
-                            showQuestionDialog = false
-                            editingQuestion = null
-                            qInputText = ""
-                            qInputPriority = false
-                            qInputError = null
+                    if (isCreationFlow) {
+                        val clean = KmpValidation.normalizeLine(qInputText)
+                        val norm = KmpValidation.normalizeDuplicate(clean)
+                        when {
+                            clean.isEmpty() -> qInputError = "Pertanyaan wajib diisi."
+                            clean.length > KmpValidation.MAX_QUESTION -> qInputError = "Pertanyaan maksimal ${KmpValidation.MAX_QUESTION} karakter."
+                            draftQuestions.any { it.id != editingQuestion?.id && KmpValidation.normalizeDuplicate(it.text) == norm } ->
+                                qInputError = "Pertanyaan ini sudah ada di kunjungan ini."
+                            else -> {
+                                val now = currentTimeMillis()
+                                val nextList = if (editingQuestion == null) {
+                                    draftQuestions + SyncQuestionDto(
+                                        id = "draft-$now-${draftQuestions.size}",
+                                        consultationId = "draft",
+                                        text = clean,
+                                        isPriority = qInputPriority,
+                                        isDiscussed = false,
+                                        createdAtMillis = now,
+                                        updatedAtMillis = now
+                                    )
+                                } else {
+                                    draftQuestions.map { q ->
+                                        if (q.id == editingQuestion!!.id) q.copy(text = clean, isPriority = qInputPriority, updatedAtMillis = now) else q
+                                    }
+                                }.sortedWith(compareByDescending<SyncQuestionDto> { it.isPriority }.thenBy { it.createdAtMillis })
+                                draftQuestions = nextList
+                                formDirty = true
+                                showQuestionDialog = false
+                                editingQuestion = null
+                                qInputText = ""
+                                qInputPriority = false
+                                qInputError = null
+                            }
                         }
-                        is KmpActionOutcome.Err -> qInputError = res.message
+                    } else {
+                        when (val res = store.saveQuestion(activeId!!, editingQuestion?.id, qInputText, qInputPriority, editingQuestion?.answer)) {
+                            is KmpActionOutcome.Ok -> {
+                                showQuestionDialog = false
+                                editingQuestion = null
+                                qInputText = ""
+                                qInputPriority = false
+                                qInputError = null
+                            }
+                            is KmpActionOutcome.Err -> qInputError = res.message
+                        }
                     }
                 }) { Text("Simpan") }
             },
@@ -1084,11 +1193,13 @@ private fun KmpConsultationWorkspaceScreen(
     Scaffold(
         topBar = {
             KmpTopBar(
-                title = if (activeId == null) "Kunjungan Baru" else (consultation?.title ?: "Detail Kunjungan"),
-                onBack = onBack,
+                title = if (isCreationFlow) "Tambah Kunjungan" else (consultation?.title ?: "Detail Kunjungan"),
+                onBack = {
+                    if (isCreationFlow && currentStep == 1) currentStep = 0 else onBack()
+                },
                 actions = {
-                    if (activeId != null) {
-                        IconButton(onClick = { onNavigate(KmpRoute.SummaryPreview(activeId!!)) }) {
+                    if (!isCreationFlow && activeId != null) {
+                        IconButton(onClick = { onNavigate(KmpRoute.SummaryPreview(activeId)) }) {
                             Icon(Icons.Default.Share, contentDescription = "Bagikan")
                         }
                         IconButton(onClick = { showDeleteDialog = true }) {
@@ -1101,21 +1212,23 @@ private fun KmpConsultationWorkspaceScreen(
         containerColor = SharedThemeTokens.PorcelainMint
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            val kmpTabs = if (isCreationFlow) {
+                listOf("1 · Persiapan", "2 · Saat Kontrol")
+            } else {
+                listOf("1 · Persiapan", "2 · Saat Kontrol", "3 · Hasil")
+            }
+            val safeStep = currentStep.coerceIn(0, kmpTabs.lastIndex)
             PrimaryTabRow(
-                selectedTabIndex = currentStep,
+                selectedTabIndex = safeStep,
                 containerColor = Color.White,
                 contentColor = SharedThemeTokens.HeroTealStart
             ) {
-                listOf("1 · Persiapan", "2 · Saat Kontrol", "3 · Hasil").forEachIndexed { idx, label ->
-                    val locked = activeId == null && idx > 0
+                kmpTabs.forEachIndexed { idx, label ->
                     Tab(
-                        selected = currentStep == idx,
+                        selected = safeStep == idx,
                         onClick = { attemptStep(idx) },
                         text = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (locked) Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Text(label, fontWeight = if (currentStep == idx) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            Text(label, fontWeight = if (safeStep == idx) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     )
                 }
@@ -1183,9 +1296,9 @@ private fun KmpConsultationWorkspaceScreen(
                                 OutlinedButton(onClick = { minute = (minute + 15) % 60; formDirty = true }, modifier = Modifier.weight(1f)) { Text("Menit: ${minute.toString().padStart(2, '0')} (+)") }
                             }
                         }
-                        if (activeId != null && (formDirty || stepOneSaved)) {
+                        if (!isCreationFlow && activeId != null && (formDirty || stepOneSaved)) {
                             FilledTonalButton(
-                                onClick = { saveStepOne(null) },
+                                onClick = { saveExistingStepOne(null) },
                                 enabled = !stepOneSaved,
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
@@ -1199,10 +1312,13 @@ private fun KmpConsultationWorkspaceScreen(
                     }
 
                     1 -> {
-                        val cid = activeId ?: return@Column
-                        val progress = buildString {
-                            append("$answeredCount/${questions.size} terjawab")
-                            if (deferredCount > 0) append(" · $deferredCount ditindaklanjuti")
+                        val progress = if (isCreationFlow) {
+                            "${questions.size} disiapkan"
+                        } else {
+                            buildString {
+                                append("$answeredCount/${questions.size} terjawab")
+                                if (deferredCount > 0) append(" · $deferredCount ditindaklanjuti")
+                            }
                         }
                         KmpSectionCard(
                             title = if (questions.isEmpty()) "Daftar Pertanyaan" else "Pertanyaan · $progress",
@@ -1228,7 +1344,28 @@ private fun KmpConsultationWorkspaceScreen(
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) { Text("Tambah Pertanyaan") }
+                            } else if (isCreationFlow) {
+                                questions.forEachIndexed { idx, q ->
+                                    if (idx > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = SharedThemeTokens.SubtleBorder)
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            if (q.isPriority) Text("Prioritas", style = MaterialTheme.typography.labelSmall, color = SharedThemeTokens.HeroTealStart, fontWeight = FontWeight.Bold)
+                                            Text(q.text, fontWeight = FontWeight.Medium)
+                                        }
+                                        IconButton(onClick = {
+                                            editingQuestion = q
+                                            qInputText = q.text
+                                            qInputPriority = q.isPriority
+                                            qInputError = null
+                                            showQuestionDialog = true
+                                        }) { Icon(Icons.Default.Edit, contentDescription = "Ubah", modifier = Modifier.size(18.dp)) }
+                                        IconButton(onClick = {
+                                            draftQuestions = draftQuestions.filterNot { it.id == q.id }
+                                        }) { Icon(Icons.Default.Delete, contentDescription = "Hapus", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) }
+                                    }
+                                }
                             } else {
+                                val cid = activeId ?: return@KmpSectionCard
                                 questions.forEachIndexed { idx, q ->
                                     var draftAnswer by remember(q.id, q.answer) { mutableStateOf(q.answer.orEmpty()) }
                                     var editing by remember(q.id) { mutableStateOf(false) }
@@ -1268,11 +1405,14 @@ private fun KmpConsultationWorkspaceScreen(
                                         }
                                         if (!q.answer.isNullOrBlank() && !editing) {
                                             Surface(shape = RoundedCornerShape(8.dp), color = SharedThemeTokens.PorcelainMint, modifier = Modifier.fillMaxWidth()) {
-                                                Text(q.answer!!, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(10.dp)) {
+                                                    Text("Catatan Jawaban", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text(q.answer!!, style = MaterialTheme.typography.bodySmall)
+                                                }
                                             }
                                         }
                                         if (editing) {
-                                            OutlinedTextField(value = draftAnswer, onValueChange = { draftAnswer = it }, label = { Text("Jawaban") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                                            OutlinedTextField(value = draftAnswer, onValueChange = { draftAnswer = it }, label = { Text("Catatan Jawaban") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Button(onClick = {
                                                     store.saveQuestionAnswer(q.id, draftAnswer)
@@ -1299,7 +1439,13 @@ private fun KmpConsultationWorkspaceScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(onClick = { currentStep = 0 }, modifier = Modifier.weight(1f)) { Text("Persiapan") }
-                            Button(onClick = { attemptStep(2) }, modifier = Modifier.weight(1.2f)) { Text("Tahap 3: Hasil") }
+                            if (isCreationFlow) {
+                                Button(onClick = { commitNewConsultation() }, modifier = Modifier.weight(1.2f)) {
+                                    Text("Simpan Kunjungan", fontWeight = FontWeight.Bold)
+                                }
+                            } else {
+                                Button(onClick = { attemptStep(2) }, modifier = Modifier.weight(1.2f)) { Text("Tahap 3: Hasil") }
+                            }
                         }
                     }
 

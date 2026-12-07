@@ -43,6 +43,17 @@ enum class AppLockTimeout(val label: String, val minutes: Int) {
     FIVE_MINUTES("5 menit", 5)
 }
 
+enum class AppFontScale(val label: String, val percentLabel: String, val scaleFactor: Float) {
+    NORMAL("Normal", "100%", 1.0f),
+    LARGE("Besar", "115%", 1.15f),
+    EXTRA_LARGE("Sangat Besar", "130%", 1.30f);
+
+    companion object {
+        fun fromNameOrDefault(name: String?): AppFontScale =
+            entries.firstOrNull { it.name == name } ?: NORMAL
+    }
+}
+
 data class Consultation(
     val id: ConsultationId,
     val title: String,

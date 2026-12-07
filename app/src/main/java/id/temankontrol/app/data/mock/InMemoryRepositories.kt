@@ -674,6 +674,7 @@ class InMemoryPreferencesRepository @Inject constructor(
 
     private val _reminderSettings = kotlinx.coroutines.flow.MutableStateFlow(ReminderSettings())
     private val _appLockSettings = kotlinx.coroutines.flow.MutableStateFlow(AppLockSettings())
+    private val _appFontScale = kotlinx.coroutines.flow.MutableStateFlow(AppFontScale.NORMAL)
     private val _lastBackupAt = kotlinx.coroutines.flow.MutableStateFlow<Instant?>(null)
     private val _dataChanged = kotlinx.coroutines.flow.MutableStateFlow(true)
     private val _hasUnsyncedCloudChanges = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -685,6 +686,7 @@ class InMemoryPreferencesRepository @Inject constructor(
     override val noticeAccepted: Flow<Boolean> = dataStore.noticeAccepted
     override val reminderSettings: Flow<ReminderSettings> = _reminderSettings
     override val appLockSettings: Flow<AppLockSettings> = _appLockSettings
+    override val appFontScale: Flow<AppFontScale> = _appFontScale
     override val lastBackupAt: Flow<Instant?> = _lastBackupAt
     override val dataChangedSinceBackup: Flow<Boolean> = _dataChanged
     override val hasUnsyncedCloudChanges: Flow<Boolean> = _hasUnsyncedCloudChanges
@@ -709,6 +711,11 @@ class InMemoryPreferencesRepository @Inject constructor(
         transform: (AppLockSettings) -> AppLockSettings
     ): AppResult<Unit> {
         _appLockSettings.value = transform(_appLockSettings.value)
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun setAppFontScale(scale: AppFontScale): AppResult<Unit> {
+        _appFontScale.value = scale
         return AppResult.Success(Unit)
     }
 

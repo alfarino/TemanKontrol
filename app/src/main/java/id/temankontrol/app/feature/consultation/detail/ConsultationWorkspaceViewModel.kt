@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -40,6 +41,7 @@ data class WorkspaceFormState(
 )
 
 data class ConsultationWorkspaceUiState(
+    val isCreationFlow: Boolean = true,
     val activeConsultationId: String? = null,
     val consultation: Consultation? = null,
     val form: WorkspaceFormState = WorkspaceFormState(),
@@ -54,7 +56,7 @@ data class ConsultationWorkspaceUiState(
     val isLoading: Boolean = true,
     val isNotFound: Boolean = false
 ) {
-    val isNewConsultation: Boolean get() = activeConsultationId == null
+    val isNewConsultation: Boolean get() = isCreationFlow
 
     val attachmentsByQuestion: Map<String, List<Attachment>>
         get() = attachments.filter { it.target == AttachmentTarget.QUESTION && it.questionId != null }
@@ -92,6 +94,8 @@ class ConsultationWorkspaceViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val initialId: String? = savedStateHandle.get<String>("id")?.takeIf { it.isNotBlank() }
+    val isCreationFlow: Boolean = initialId == null
+
     private val sourceConsultationId: String? = savedStateHandle.get<String>("sourceConsultationId")?.takeIf { it.isNotBlank() }
     private val prefillTitle: String? = savedStateHandle["prefillTitle"]
     private val prefillReason: String? = savedStateHandle["prefillReason"]
@@ -102,14 +106,17 @@ class ConsultationWorkspaceViewModel @Inject constructor(
 
     private val _activeId = MutableStateFlow(initialId)
     private val _form = MutableStateFlow(WorkspaceFormState(sourceConsultationId = sourceConsultationId))
+    private val _draftQuestions = MutableStateFlow<List<Question>>(emptyList())
     private var formHydratedForId: String? = null
-    private var autoCarryOverDone = false
 
     val questionEditor = QuestionEditorController(
         questionRepository = questionRepository,
         suggestionCatalog = suggestionCatalog,
         scope = viewModelScope,
-        consultationIdProvider = { _activeId.value?.let(::ConsultationId) }
+        consultationIdProvider = { _activeId.value?.let(::ConsultationId) },
+        onSaveOverride = if (isCreationFlow) { editing, input ->
+            saveDraftQuestion(editing, input)
+        } else null
     )
 
     private data class ObservedRecords(
@@ -193,15 +200,27 @@ class ConsultationWorkspaceViewModel @Inject constructor(
         _activeId,
         observedRecords,
         _form,
+        _draftQuestions,
         questionEditor.state,
         preferencesRepository.reminderSettings
-    ) { activeId, records, form, editorState, reminderSettings ->
-        val isNotFound = activeId != null && records.loaded && records.consultation == null
+    ) { values ->
+        val activeId = values[0] as String?
+        val records = values[1] as ObservedRecords
+        val form = values[2] as WorkspaceFormState
+        @Suppress("UNCHECKED_CAST")
+        val draftQuestions = values[3] as List<Question>
+        val editorState = values[4] as QuestionEditorState
+        val reminderSettings = values[5] as ReminderSettings
+
+        val effectiveQuestions = if (isCreationFlow) draftQuestions else records.questions
+        val isNotFound = !isCreationFlow && activeId != null && records.loaded && records.consultation == null
+
         ConsultationWorkspaceUiState(
+            isCreationFlow = isCreationFlow,
             activeConsultationId = activeId,
             consultation = records.consultation,
             form = form,
-            questions = records.questions,
+            questions = effectiveQuestions,
             questionEditor = editorState,
             note = records.note,
             followUps = records.followUps,
@@ -209,7 +228,7 @@ class ConsultationWorkspaceViewModel @Inject constructor(
             otherScheduledConsultations = records.otherScheduled,
             reminderSummaryText = formatReminderSummary(reminderSettings),
             childCounts = ChildCounts(
-                questionCount = records.questions.size,
+                questionCount = effectiveQuestions.size,
                 hasNote = records.note != null && records.note.isNotEmpty(),
                 actionCount = records.followUps.size
             ),
@@ -220,13 +239,14 @@ class ConsultationWorkspaceViewModel @Inject constructor(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ConsultationWorkspaceUiState(
+            isCreationFlow = isCreationFlow,
             activeConsultationId = initialId,
-            isLoading = initialId != null
+            isLoading = !isCreationFlow
         )
     )
 
     init {
-        if (initialId == null) {
+        if (isCreationFlow) {
             hydratePrefillForNewConsultation()
         }
     }
@@ -262,6 +282,7 @@ class ConsultationWorkspaceViewModel @Inject constructor(
                 val srcId = ConsultationId(sourceConsultationId)
                 val source = consultationRepository.observe(srcId).firstOrNull() ?: return@launch
                 val sourceFollowUps = followUpRepository.observeByConsultation(srcId).firstOrNull().orEmpty()
+                val sourceQuestions = questionRepository.observeByConsultation(srcId).firstOrNull().orEmpty()
                 val openFollowUpTexts = sourceFollowUps.filter { !it.isCompleted }.map { it.text }
                 val sourceZoned = source.appointmentAt.atZone(ZoneId.systemDefault())
 
@@ -291,8 +312,81 @@ class ConsultationWorkspaceViewModel @Inject constructor(
                     sourceConsultationTitle = source.title,
                     isDirty = false
                 )
+
+                // Pre-load unanswered & deferred questions into Step 2 draft list cleanly
+                val now = Instant.now()
+                val seen = mutableSetOf<String>()
+                val preloadedDrafts = sourceQuestions
+                    .filter { !it.isDiscussed || it.isDeferredToFollowUp() }
+                    .filter { seen.add(Validation.normalizeQuestionForDuplicateCheck(it.text)) }
+                    .map { q ->
+                        Question(
+                            id = "draft-${UUID.randomUUID().toString().take(8)}",
+                            consultationId = ConsultationId("draft"),
+                            text = q.text,
+                            isPriority = q.isPriority,
+                            isDiscussed = false,
+                            createdAt = now,
+                            updatedAt = now,
+                            answer = null
+                        )
+                    }
+                    .sortedWith(compareByDescending<Question> { it.isPriority }.thenBy { it.createdAt })
+
+                if (preloadedDrafts.isNotEmpty() && _draftQuestions.value.isEmpty()) {
+                    _draftQuestions.value = preloadedDrafts
+                }
             }
         }
+    }
+
+    private fun saveDraftQuestion(editing: Question?, input: QuestionInput): AppResult<Unit> {
+        val textRes = Validation.validateQuestionText(input.text)
+        if (textRes is AppResult.Failure) return textRes
+        val cleanText = (textRes as AppResult.Success).data
+
+        val ansRes = Validation.validateAnswerText(input.answer)
+        if (ansRes is AppResult.Failure) return ansRes
+        val cleanAnswer = (ansRes as AppResult.Success).data
+
+        val norm = Validation.normalizeQuestionForDuplicateCheck(cleanText)
+
+        val current = _draftQuestions.value
+        val duplicate = current.any { q ->
+            q.id != editing?.id && Validation.normalizeQuestionForDuplicateCheck(q.text) == norm
+        }
+        if (duplicate) {
+            return AppResult.Failure(AppError.Duplicate)
+        }
+
+        val now = Instant.now()
+        val updatedList = if (editing == null) {
+            current + Question(
+                id = "draft-${UUID.randomUUID().toString().take(8)}",
+                consultationId = ConsultationId("draft"),
+                text = cleanText,
+                isPriority = input.isPriority,
+                isDiscussed = false,
+                createdAt = now,
+                updatedAt = now,
+                answer = cleanAnswer
+            )
+        } else {
+            current.map { q ->
+                if (q.id == editing.id) {
+                    q.copy(
+                        text = cleanText,
+                        isPriority = input.isPriority,
+                        answer = cleanAnswer,
+                        updatedAt = now
+                    )
+                } else q
+            }
+        }.sortedWith(compareByDescending<Question> { it.isPriority }.thenBy { it.createdAt })
+
+        _draftQuestions.value = updatedList
+        _form.value = _form.value.copy(isDirty = true)
+        return AppResult.Success(Unit)
     }
 
     fun onTitleChange(value: String) {
@@ -323,10 +417,8 @@ class ConsultationWorkspaceViewModel @Inject constructor(
         _form.value = _form.value.copy(appointmentTime = time, isDirty = true)
     }
 
-    fun saveStepOne(onSaved: (String) -> Unit, onError: (String) -> Unit = {}) {
+    private fun buildValidatedInput(): ConsultationInput? {
         val form = _form.value
-        if (form.isSubmitting) return
-
         val instant = form.appointmentDate
             .atTime(form.appointmentTime)
             .atZone(ZoneId.systemDefault())
@@ -351,49 +443,70 @@ class ConsultationWorkspaceViewModel @Inject constructor(
                         "providerName" -> _form.value = form.copy(providerError = err.message)
                     }
                 }
-                else -> onError("Periksa kembali data kunjungan.")
+                else -> Unit
             }
+            return null
+        }
+        return (validation as AppResult.Success).data
+    }
+
+    /** Validates Step 1 form without writing to the database (used in Creation Flow). */
+    fun validateStepOne(): Boolean = buildValidatedInput() != null
+
+    /** Commits a brand-new consultation + all draft questions atomically, then calls [onSaved]. */
+    fun commitNewConsultation(onSaved: (String) -> Unit, onError: (String) -> Unit = {}) {
+        val form = _form.value
+        if (form.isSubmitting) return
+        val input = buildValidatedInput() ?: run {
+            onError("Lengkapi data kunjungan di Tahap 1 terlebih dahulu.")
             return
         }
 
         _form.value = form.copy(isSubmitting = true)
-        val existingId = _activeId.value
+        val pendingQuestions = _draftQuestions.value
 
         viewModelScope.launch {
-            if (existingId == null) {
-                when (val result = consultationRepository.create(input)) {
-                    is AppResult.Success -> {
-                        val newId = result.data.value
-                        formHydratedForId = newId
-                        _activeId.value = newId
-                        _form.value = _form.value.copy(isSubmitting = false, isDirty = false)
-
-                        // Auto-copy unanswered & deferred questions from source consultation
-                        if (sourceConsultationId != null && !autoCarryOverDone) {
-                            autoCarryOverDone = true
-                            questionRepository.copyUnansweredQuestions(
-                                fromConsultationId = ConsultationId(sourceConsultationId),
-                                toConsultationId = ConsultationId(newId),
-                                questionIds = null
-                            )
-                        }
-                        onSaved(newId)
+            when (val result = consultationRepository.create(input)) {
+                is AppResult.Success -> {
+                    val newId = result.data
+                    pendingQuestions.forEach { q ->
+                        questionRepository.create(
+                            newId,
+                            QuestionInput(text = q.text, isPriority = q.isPriority, answer = q.answer)
+                        )
                     }
-                    is AppResult.Failure -> {
-                        _form.value = _form.value.copy(isSubmitting = false)
-                        onError("Gagal menyimpan kunjungan.")
-                    }
+                    _form.value = _form.value.copy(isSubmitting = false, isDirty = false)
+                    onSaved(newId.value)
                 }
-            } else {
-                when (consultationRepository.update(ConsultationId(existingId), input)) {
-                    is AppResult.Success -> {
-                        _form.value = _form.value.copy(isSubmitting = false, isDirty = false)
-                        onSaved(existingId)
-                    }
-                    is AppResult.Failure -> {
-                        _form.value = _form.value.copy(isSubmitting = false)
-                        onError("Gagal memperbarui kunjungan.")
-                    }
+                is AppResult.Failure -> {
+                    _form.value = _form.value.copy(isSubmitting = false)
+                    onError("Gagal menyimpan kunjungan.")
+                }
+            }
+        }
+    }
+
+    /** Updates an existing saved consultation's Step 1 metadata. */
+    fun saveStepOne(onSaved: (String) -> Unit, onError: (String) -> Unit = {}) {
+        if (isCreationFlow) {
+            if (validateStepOne()) onSaved("")
+            return
+        }
+        val form = _form.value
+        if (form.isSubmitting) return
+        val existingId = _activeId.value ?: return
+        val input = buildValidatedInput() ?: return
+
+        _form.value = form.copy(isSubmitting = true)
+        viewModelScope.launch {
+            when (consultationRepository.update(ConsultationId(existingId), input)) {
+                is AppResult.Success -> {
+                    _form.value = _form.value.copy(isSubmitting = false, isDirty = false)
+                    onSaved(existingId)
+                }
+                is AppResult.Failure -> {
+                    _form.value = _form.value.copy(isSubmitting = false)
+                    onError("Gagal memperbarui kunjungan.")
                 }
             }
         }
@@ -407,12 +520,14 @@ class ConsultationWorkspaceViewModel @Inject constructor(
     }
 
     fun toggleQuestionDiscussed(questionId: String, discussed: Boolean) {
+        if (isCreationFlow) return
         viewModelScope.launch {
             questionRepository.setDiscussed(questionId, discussed)
         }
     }
 
     fun saveInlineAnswer(questionId: String, answer: String?) {
+        if (isCreationFlow) return
         viewModelScope.launch {
             val cleaned = answer?.trim()?.ifBlank { null }
             questionRepository.updateAnswer(questionId, cleaned)
@@ -423,6 +538,11 @@ class ConsultationWorkspaceViewModel @Inject constructor(
     }
 
     fun deleteQuestion(questionId: String) {
+        if (isCreationFlow) {
+            _draftQuestions.value = _draftQuestions.value.filterNot { it.id == questionId }
+            _form.value = _form.value.copy(isDirty = true)
+            return
+        }
         viewModelScope.launch {
             questionRepository.delete(questionId)
         }

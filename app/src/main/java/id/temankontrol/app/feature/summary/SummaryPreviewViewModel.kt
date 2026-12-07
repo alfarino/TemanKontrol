@@ -47,7 +47,7 @@ data class SummaryPreviewUiState(
                     val mark = if (q.isDiscussed) "[✓]" else "[ ]"
                     appendLine("${idx + 1}. $mark ${q.text}")
                     if (!q.answer.isNullOrBlank()) {
-                        appendLine("   Jawaban dicatat: ${q.answer}")
+                        appendLine("   Catatan Jawaban: ${q.answer}")
                     }
                 }
                 appendLine()

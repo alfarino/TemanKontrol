@@ -41,7 +41,7 @@ import java.util.Locale
 
 @Composable
 fun ReminderSettingsScreen(
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     viewModel: ReminderSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -134,7 +134,7 @@ fun ReminderSettingsScreen(
 @Composable
 fun ReminderSettingsContent(
     uiState: ReminderSettings,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: (() -> Unit)?,
     onToggleVisit: (Boolean) -> Unit,
     onSelectVisitHour: (Int) -> Unit,
     onTogglePrepare: (Boolean) -> Unit,

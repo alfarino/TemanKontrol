@@ -3,6 +3,7 @@ package id.temankontrol.app.data.repository
 import id.temankontrol.app.core.common.AppResult
 import id.temankontrol.app.data.preferences.UserPreferencesDataStore
 import id.temankontrol.app.domain.model.AccountSession
+import id.temankontrol.app.domain.model.AppFontScale
 import id.temankontrol.app.domain.model.AppLockSettings
 import id.temankontrol.app.domain.model.ReminderSettings
 import id.temankontrol.app.domain.model.SyncEntityType
@@ -21,6 +22,7 @@ class RoomPreferencesRepository @Inject constructor(
     override val noticeAccepted: Flow<Boolean> = dataStore.noticeAccepted
     override val reminderSettings: Flow<ReminderSettings> = dataStore.reminderSettings
     override val appLockSettings: Flow<AppLockSettings> = dataStore.appLockSettings
+    override val appFontScale: Flow<AppFontScale> = dataStore.appFontScale
     override val lastBackupAt: Flow<Instant?> = dataStore.lastBackupAt
     override val dataChangedSinceBackup: Flow<Boolean> = dataStore.dataChangedSinceBackup
     override val hasUnsyncedCloudChanges: Flow<Boolean> = dataStore.hasUnsyncedCloudChanges
@@ -38,6 +40,9 @@ class RoomPreferencesRepository @Inject constructor(
     override suspend fun updateAppLockSettings(
         transform: (AppLockSettings) -> AppLockSettings
     ): AppResult<Unit> = dataStore.updateAppLockSettings(transform)
+
+    override suspend fun setAppFontScale(scale: AppFontScale): AppResult<Unit> =
+        dataStore.setAppFontScale(scale)
 
     override suspend fun recordBackupCreated(at: Instant): AppResult<Unit> =
         dataStore.recordBackupCreated(at)

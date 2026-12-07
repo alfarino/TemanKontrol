@@ -178,6 +178,12 @@ class KmpAppStore(
         }
     }
 
+    fun setAppFontScale(scale: KmpAppFontScale) {
+        mutateState(markDirtyForCloud = false) {
+            it.copy(appFontScale = scale.name)
+        }
+    }
+
     fun updateReminderSettings(transform: (SyncReminderSettingsDto) -> SyncReminderSettingsDto) {
         val now = currentTimeMillis()
         mutateState(markDirtyForCloud = true, rescheduleAlarms = true) { cur ->
@@ -627,7 +633,7 @@ class KmpAppStore(
                     val mark = if (q.isDiscussed) "[Terbahas]" else "[Belum]"
                     appendLine("${idx + 1}. $mark ${q.text}")
                     if (includeAnswers && !q.answer.isNullOrBlank()) {
-                        appendLine("   Jawaban: ${q.answer}")
+                        appendLine("   Catatan Jawaban: ${q.answer}")
                     }
                 }
             }
@@ -670,7 +676,7 @@ class KmpAppStore(
             questions.forEachIndexed { idx, q ->
                 lines += "${idx + 1}. ${q.text}"
                 if (includeAnswers && !q.answer.isNullOrBlank()) {
-                    lines += "   Jawaban: ${q.answer}"
+                    lines += "   Catatan Jawaban: ${q.answer}"
                 }
             }
         }

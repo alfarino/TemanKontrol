@@ -62,31 +62,43 @@ class ConsultationWorkspaceViewModelTest {
         )
 
     @Test
-    fun newConsultation_saveStepOne_createsAndUnlocksStepTwo() = runTest(testDispatcher) {
+    fun creationFlow_keepsDraftInMemory_untilCommitNewConsultation() = runTest(testDispatcher) {
+        val countBefore = dataStore.consultations.value.size
         val vm = createViewModel(SavedStateHandle())
         val initial = vm.uiState.filter { !it.isLoading }.first()
-        assertTrue(initial.isNewConsultation)
+        assertTrue(initial.isCreationFlow)
+        assertFalse(vm.validateStepOne()) // empty title/reason rejected
 
         vm.onTitleChange("Kontrol Jantung")
         vm.onReasonChange("Evaluasi tekanan darah")
-        var createdId: String? = null
-        vm.saveStepOne(onSaved = { createdId = it })
-        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.validateStepOne())
 
-        assertNotNull(createdId)
-        val after = vm.uiState.filter { !it.isNewConsultation && it.consultation != null }.first()
-        assertEquals("Kontrol Jantung", after.consultation?.title)
+        // Moving to Step 2 must NOT prematurely write consultation to database
+        assertEquals(countBefore, dataStore.consultations.value.size)
 
-        // Inline question editor works directly on Step 2
+        // Add draft question in Step 2 using shared QuestionEditorController
         vm.questionEditor.openAddDialog()
         vm.questionEditor.applyStarterChip("Bagaimana")
         vm.questionEditor.setInputText("Bagaimana target tekanan darah saya?")
+        vm.questionEditor.setInputPriority(true)
         vm.questionEditor.saveQuestion()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        val withQ = vm.uiState.filter { it.questions.isNotEmpty() }.first()
-        assertEquals(1, withQ.questions.size)
-        assertEquals(1, withQ.unansweredQuestions.size)
+        val withDraft = vm.uiState.filter { it.questions.size == 1 }.first()
+        assertTrue(withDraft.isCreationFlow)
+        assertEquals(countBefore, dataStore.consultations.value.size)
+
+        // Commit saves consultation + all draft questions atomically
+        var createdId: String? = null
+        vm.commitNewConsultation(onSaved = { createdId = it })
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNotNull(createdId)
+        assertEquals(countBefore + 1, dataStore.consultations.value.size)
+        val persistedQuestions = questionRepo.observeByConsultation(ConsultationId(createdId!!)).first()
+        assertEquals(1, persistedQuestions.size)
+        assertEquals("Bagaimana target tekanan darah saya?", persistedQuestions.first().text)
+        assertTrue(persistedQuestions.first().isPriority)
     }
 
     @Test
@@ -98,6 +110,7 @@ class ConsultationWorkspaceViewModelTest {
 
         val vm = createViewModel(SavedStateHandle(mapOf("id" to cId.value)))
         val before = vm.uiState.filter { !it.isLoading && it.questions.size == 1 }.first()
+        assertFalse(before.isCreationFlow)
         assertEquals(1, before.unansweredQuestions.size)
 
         var token: UndoDeferToken? = null
@@ -119,7 +132,7 @@ class ConsultationWorkspaceViewModelTest {
     }
 
     @Test
-    fun followUpConsultation_prefillsDescriptionAndCarriesOverUnansweredAndDeferredQuestions() = runTest(testDispatcher) {
+    fun followUpConsultation_prefillsDescriptionAndDraftQuestions_thenCommitsCleanly() = runTest(testDispatcher) {
         val srcId = (consultationRepo.create(
             ConsultationInput(
                 title = "Kontrol Hipertensi",
@@ -138,7 +151,8 @@ class ConsultationWorkspaceViewModelTest {
         val vm = createViewModel(SavedStateHandle(mapOf("sourceConsultationId" to srcId.value)))
         testDispatcher.scheduler.advanceUntilIdle()
 
-        val state = vm.uiState.filter { it.form.sourceConsultationTitle == "Kontrol Hipertensi" }.first()
+        val state = vm.uiState.filter { it.form.sourceConsultationTitle == "Kontrol Hipertensi" && it.questions.size == 2 }.first()
+        assertTrue(state.isCreationFlow)
         assertEquals("Kontrol Hipertensi · Lanjutan", state.form.title)
         assertTrue(state.form.reason.startsWith("Rencana Tindak Lanjut dari Kunjungan Kontrol Hipertensi"))
         assertTrue(state.form.reason.contains("Bawa hasil lab darah"))
@@ -146,7 +160,7 @@ class ConsultationWorkspaceViewModelTest {
         assertEquals("dr. Budi", state.form.providerName)
 
         var newId: String? = null
-        vm.saveStepOne(onSaved = { newId = it })
+        vm.commitNewConsultation(onSaved = { newId = it })
         testDispatcher.scheduler.advanceUntilIdle()
         assertNotNull(newId)
 

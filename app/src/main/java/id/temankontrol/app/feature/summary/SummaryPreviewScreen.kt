@@ -261,7 +261,7 @@ fun SummaryPreviewContent(
                                 )
                                 if (!q.answer.isNullOrBlank()) {
                                     Text(
-                                        text = "Jawaban dicatat: ${q.answer}",
+                                        text = "Catatan Jawaban: ${q.answer}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -77,6 +77,7 @@ interface PreferencesRepository {
     val noticeAccepted: Flow<Boolean>
     val reminderSettings: Flow<ReminderSettings>
     val appLockSettings: Flow<AppLockSettings>
+    val appFontScale: Flow<AppFontScale>
     val lastBackupAt: Flow<java.time.Instant?>
     val dataChangedSinceBackup: Flow<Boolean>
     val hasUnsyncedCloudChanges: Flow<Boolean>
@@ -88,6 +89,7 @@ interface PreferencesRepository {
     suspend fun setNoticeAccepted(): AppResult<Unit>
     suspend fun updateReminderSettings(transform: (ReminderSettings) -> ReminderSettings): AppResult<Unit>
     suspend fun updateAppLockSettings(transform: (AppLockSettings) -> AppLockSettings): AppResult<Unit>
+    suspend fun setAppFontScale(scale: AppFontScale): AppResult<Unit>
     suspend fun recordBackupCreated(at: java.time.Instant): AppResult<Unit>
     suspend fun markDataChanged(): AppResult<Unit>
     suspend fun markCloudChangesSynced(snapshotChangeMillis: Long): AppResult<Unit>

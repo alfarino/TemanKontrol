@@ -380,7 +380,7 @@ private fun QuestionManageCard(
                     }
                 )
 
-                // Recorded answer ("Jawaban yang Anda catat")
+                // Recorded answer ("Catatan Jawaban")
                 if (!question.answer.isNullOrBlank()) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -389,7 +389,7 @@ private fun QuestionManageCard(
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text(
-                                text = "Jawaban yang Anda catat",
+                                text = "Catatan Jawaban",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -622,7 +622,7 @@ fun QuestionFormBottomSheet(
             LabeledTextField(
                 value = answer,
                 onValueChange = onAnswerChange,
-                label = "Jawaban yang Anda catat (Opsional)",
+                label = "Catatan Jawaban (Opsional)",
                 placeholder = "Catat penjelasan dari tenaga kesehatan...",
                 maxLength = 1000,
                 singleLine = false,

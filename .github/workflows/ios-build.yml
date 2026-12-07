@@ -1,34 +1,67 @@
 name: Build iOS App & Framework (macOS)
 
 on:
-  workflow_dispatch: # Jalankan manual dari tab Actions untuk menghemat kuota runner macOS (10x)
+  workflow_dispatch:
+    inputs:
+      build_target:
+        description: 'Target build iOS'
+        required: true
+        default: 'unsigned_ipa'
+        type: choice
+        options:
+          - unsigned_ipa
+          - simulator_app
+      run_tests:
+        description: 'Jalankan unit test KMP sebelum build iOS'
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup JDK 21
+      - name: Setup JDK 21 (Gradle 9 & AGP 9 compatible)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Configure Gradle for macOS CI
+        run: |
+          chmod +x gradlew
+          # Remove Windows-specific JBR path and give Kotlin/Native Release linker enough heap
+          sed -i '' '/^org\.gradle\.java\.home=/d' gradle.properties
+          sed -i '' 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -Dfile.encoding=UTF-8/' gradle.properties
+          echo "=== Environment ==="
+          java -version
+          xcodebuild -version
+
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run KMP Shared Unit Tests
+        if: ${{ inputs.run_tests != false }}
         run: |
-          chmod +x gradlew
           ./gradlew :shared-dto:jvmTest :composeApp:jvmTest \
-            -Dorg.gradle.java.home="$JAVA_HOME" \
             --max-workers=2 --no-daemon
 
-      - name: Build iOS Release Archive (Unsigned .app / .ipa)
+      - name: Build Unsigned iOS Release Archive (.xcarchive -> .ipa)
+        if: ${{ inputs.build_target == 'unsigned_ipa' || inputs.build_target == '' }}
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
         run: |
+          set -o pipefail
+          mkdir -p build/ios
           xcodebuild \
             -project iosApp/TemanKontrol.xcodeproj \
             -scheme TemanKontrol \
@@ -36,20 +69,77 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath build/ios/TemanKontrol.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            archive
+            archive | tee build/ios/ios_archive.log
 
-      - name: Package Unsigned IPA for Sideloadly / AltStore Testing
+      - name: Package Unsigned IPA (Sideloadly / AltStore / SideStore)
+        if: ${{ inputs.build_target == 'unsigned_ipa' || inputs.build_target == '' }}
         run: |
           mkdir -p build/ios/Payload
           cp -R build/ios/TemanKontrol.xcarchive/Products/Applications/TemanKontrol.app build/ios/Payload/
-          cd build/ios && zip -r TemanKontrol-iOS-unsigned.ipa Payload
+          cd build/ios && zip -r -y TemanKontrol-v3.4.0-iOS-unsigned.ipa Payload
+          ls -lh TemanKontrol-v3.4.0-iOS-unsigned.ipa
 
-      - name: Upload iOS Build Artifacts
+      - name: Build iOS Simulator App (.app)
+        if: ${{ inputs.build_target == 'simulator_app' }}
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME }}
+        run: |
+          set -o pipefail
+          mkdir -p build/ios
+          xcodebuild \
+            -project iosApp/TemanKontrol.xcodeproj \
+            -scheme TemanKontrol \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -arch arm64 \
+            -derivedDataPath build/ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee build/ios/ios_sim.log
+          cd build/ios/DerivedData/Build/Products/Debug-iphonesimulator
+          zip -r -y "${{ github.workspace }}/build/ios/TemanKontrol-v3.4.0-iOS-Simulator.app.zip" TemanKontrol.app
+
+      - name: Upload Unsigned IPA Artifact
+        if: ${{ inputs.build_target == 'unsigned_ipa' || inputs.build_target == '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: TemanKontrol-iOS
-          path: |
-            build/ios/TemanKontrol-iOS-unsigned.ipa
-            build/ios/TemanKontrol.xcarchive/Products/Applications/TemanKontrol.app/Frameworks/ComposeApp.framework
+          name: TemanKontrol-iOS-IPA
+          path: build/ios/TemanKontrol-v3.4.0-iOS-unsigned.ipa
+          if-no-files-found: error
           retention-days: 14
+
+      - name: Upload Simulator App Artifact
+        if: ${{ inputs.build_target == 'simulator_app' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: TemanKontrol-iOS-Simulator
+          path: build/ios/TemanKontrol-v3.4.0-iOS-Simulator.app.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Build Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TemanKontrol-iOS-Failure-Logs
+          path: build/ios/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Write Build Summary
+        run: |
+          {
+            echo "## Teman Kontrol iOS Build Selesai"
+            echo ""
+            echo "- **Target:** \`${{ inputs.build_target || 'unsigned_ipa' }}\`"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            echo "- **Versi:** \`3.4.0 (4)\`"
+            echo ""
+            echo "### Cara Instal di iPhone (Tanpa Mac / Tanpa Akun Developer Berbayar)"
+            echo "1. Unduh artefak **TemanKontrol-iOS-IPA** di bagian *Artifacts* halaman ini lalu ekstrak file \`TemanKontrol-v3.4.0-iOS-unsigned.ipa\`."
+            echo "2. Instal **Sideloadly** (Windows/macOS) atau **AltStore / SideStore**."
+            echo "3. Sambungkan iPhone via kabel USB, tarik file \`.ipa\` ke Sideloadly, masukkan Apple ID Anda, lalu klik **Start**."
+            echo "4. Di iPhone, buka **Pengaturan → Umum → VPN & Manajemen Perangkat** lalu pilih **Percayai (Trust)** sertifikat Apple ID Anda."
+            echo "5. Buka aplikasi **Teman Kontrol** di Home Screen iPhone."
+          } >> "$GITHUB_STEP_SUMMARY"

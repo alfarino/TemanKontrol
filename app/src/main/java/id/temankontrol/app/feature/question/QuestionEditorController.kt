@@ -34,7 +34,8 @@ class QuestionEditorController(
     private val questionRepository: QuestionRepository,
     private val suggestionCatalog: SuggestionCatalog,
     private val scope: CoroutineScope,
-    private val consultationIdProvider: () -> ConsultationId?
+    private val consultationIdProvider: () -> ConsultationId?,
+    private val onSaveOverride: (suspend (editingQuestion: Question?, input: QuestionInput) -> AppResult<Unit>)? = null
 ) {
     private val _state = MutableStateFlow(
         QuestionEditorState(
@@ -140,7 +141,6 @@ class QuestionEditorController(
     }
 
     fun saveQuestion(onSaved: (() -> Unit)? = null) {
-        val cid = consultationIdProvider() ?: return
         val current = _state.value
         val input = QuestionInput(
             text = current.inputText,
@@ -149,10 +149,15 @@ class QuestionEditorController(
         )
 
         scope.launch {
-            val result = if (current.editingQuestion == null) {
-                questionRepository.create(cid, input)
+            val result: AppResult<*> = if (onSaveOverride != null) {
+                onSaveOverride.invoke(current.editingQuestion, input)
             } else {
-                questionRepository.update(current.editingQuestion.id, input)
+                val cid = consultationIdProvider() ?: return@launch
+                if (current.editingQuestion == null) {
+                    questionRepository.create(cid, input)
+                } else {
+                    questionRepository.update(current.editingQuestion.id, input)
+                }
             }
             when (result) {
                 is AppResult.Success -> {

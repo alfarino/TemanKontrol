@@ -4,6 +4,7 @@ import id.temankontrol.composeapp.data.KmpActionOutcome
 import id.temankontrol.composeapp.data.KmpAppStore
 import id.temankontrol.composeapp.data.SupabaseKmpApiClient
 import id.temankontrol.composeapp.di.MultiplatformApiGateway
+import id.temankontrol.composeapp.domain.KmpAppFontScale
 import id.temankontrol.composeapp.domain.KmpDateUtils
 import id.temankontrol.composeapp.domain.KmpValidation
 import id.temankontrol.composeapp.domain.buildKmpFollowUpDescription
@@ -326,5 +327,26 @@ class ComposeAppMultiplatformTest {
         assertTrue(store.state.value.followUps.isEmpty())
         assertFalse(store.state.value.questions.first { it.id == q1 }.isDiscussed)
         assertNotNull(q2)
+    }
+
+    @Test
+    fun kmpV34_fontScalePersistsAcrossReload_andSummaryUsesCatatanJawaban() {
+        val localStore = InMemoryKmpStore()
+        val store = KmpAppStore(localStore = localStore, autoStartSyncLoop = false)
+
+        assertEquals(KmpAppFontScale.NORMAL, KmpAppFontScale.fromNameOrDefault(store.state.value.appFontScale))
+        store.setAppFontScale(KmpAppFontScale.EXTRA_LARGE)
+        assertEquals(KmpAppFontScale.EXTRA_LARGE.name, store.state.value.appFontScale)
+
+        // Reload fresh store from persisted localStore JSON
+        val reloaded = KmpAppStore(localStore = localStore, autoStartSyncLoop = false)
+        assertEquals(KmpAppFontScale.EXTRA_LARGE, KmpAppFontScale.fromNameOrDefault(reloaded.state.value.appFontScale))
+        assertEquals(1.30f, KmpAppFontScale.fromNameOrDefault(reloaded.state.value.appFontScale).scaleFactor)
+
+        val ts = KmpDateUtils.fromLocalParts(2026, 12, 20, 9, 0)
+        val cId = (reloaded.saveConsultation(null, "Kontrol Rutin", ts, "Evaluasi", null, null) as KmpActionOutcome.Ok).data
+        reloaded.saveQuestion(cId, null, "Apa langkah berikutnya?", false, "Istirahat cukup")
+        val summary = reloaded.buildSummaryText(cId, includeQuestions = true, includeAnswers = true, includeNote = false, includeFollowUps = false)
+        assertTrue(summary.contains("Catatan Jawaban: Istirahat cukup"))
     }
 }

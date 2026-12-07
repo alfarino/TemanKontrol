@@ -945,7 +945,7 @@ private fun InlineQuestionAnswerCard(
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(
-                            text = "Jawaban yang Anda catat:",
+                            text = "Catatan Jawaban:",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -964,7 +964,7 @@ private fun InlineQuestionAnswerCard(
                 OutlinedTextField(
                     value = draftAnswer,
                     onValueChange = { if (it.length <= 1000) draftAnswer = it },
-                    label = { Text("Jawaban yang Anda catat") },
+                    label = { Text("Catatan Jawaban") },
                     placeholder = { Text("Tulis penjelasan dari tenaga kesehatan…") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()

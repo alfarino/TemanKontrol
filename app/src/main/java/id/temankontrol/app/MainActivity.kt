@@ -31,6 +31,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import id.temankontrol.app.data.local.DatabaseSeeder
 import id.temankontrol.app.data.reminder.ReminderNotificationHelper
 import id.temankontrol.app.data.sync.CloudAutoSyncCoordinator
+import id.temankontrol.app.domain.model.AppFontScale
 import id.temankontrol.app.domain.model.AppLockSettings
 import id.temankontrol.app.domain.repository.PreferencesRepository
 import id.temankontrol.app.feature.lock.AppLockOverlay
@@ -55,6 +56,7 @@ class MainActivity : FragmentActivity() {
 
     private var initialReady by mutableStateOf(false)
     private var initialNoticeAccepted by mutableStateOf(false)
+    private var initialFontScale by mutableStateOf(AppFontScale.NORMAL)
     private var isLocked by mutableStateOf(false)
     private var currentLockSettings by mutableStateOf(AppLockSettings())
     private var lastBackgroundAtMillis: Long = 0L
@@ -70,6 +72,7 @@ class MainActivity : FragmentActivity() {
 
         lifecycleScope.launch {
             initialNoticeAccepted = preferencesRepository.noticeAccepted.first()
+            initialFontScale = preferencesRepository.appFontScale.first()
             val lockSettings = preferencesRepository.appLockSettings.first()
             currentLockSettings = lockSettings
             if (lockSettings.enabled) {
@@ -98,6 +101,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             val isNoticeAccepted by preferencesRepository.noticeAccepted
                 .collectAsStateWithLifecycle(initialValue = initialNoticeAccepted)
+            val appFontScale by preferencesRepository.appFontScale
+                .collectAsStateWithLifecycle(initialValue = initialFontScale)
             var showBrandedIntro by remember { mutableStateOf(true) }
 
             LaunchedEffect(initialReady) {
@@ -108,7 +113,7 @@ class MainActivity : FragmentActivity() {
             }
 
             if (initialReady) {
-                TemanKontrolTheme {
+                TemanKontrolTheme(fontScaleMultiplier = appFontScale.scaleFactor) {
                     Surface(modifier = Modifier.fillMaxSize()) {
                         when {
                             showBrandedIntro -> BrandedSplashScreen()

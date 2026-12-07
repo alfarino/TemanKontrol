@@ -545,7 +545,7 @@ private fun FocusStepTwoQuestions(
         OutlinedTextField(
             value = uiState.draftAnswer,
             onValueChange = { onAnswerChange(question.id, it) },
-            label = { Text("Jawaban dokter") },
+            label = { Text("Catatan Jawaban") },
             minLines = 2,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()

@@ -40,6 +40,18 @@ data class KmpAccountSession(
 )
 
 @Serializable
+enum class KmpAppFontScale(val label: String, val percentLabel: String, val scaleFactor: Float) {
+    NORMAL("Normal", "100%", 1.0f),
+    LARGE("Besar", "115%", 1.15f),
+    EXTRA_LARGE("Sangat Besar", "130%", 1.30f);
+
+    companion object {
+        fun fromNameOrDefault(name: String?): KmpAppFontScale =
+            entries.firstOrNull { it.name == name } ?: NORMAL
+    }
+}
+
+@Serializable
 data class KmpLocalDatabaseState(
     val consultations: List<SyncConsultationDto> = emptyList(),
     val questions: List<SyncQuestionDto> = emptyList(),
@@ -51,6 +63,7 @@ data class KmpLocalDatabaseState(
     val noticeAccepted: Boolean = false,
     val appLockEnabled: Boolean = false,
     val appLockTimeoutMinutes: Int = 1,
+    val appFontScale: String = KmpAppFontScale.NORMAL.name,
     val accountSession: KmpAccountSession? = null,
     val localDataOwnerUserId: String? = null,
     val hasUnsyncedCloudChanges: Boolean = false,
@@ -277,7 +290,7 @@ object KmpReminderScheduler {
                         PlatformAlarmRequest(
                             key = "visit_${c.id}_at",
                             title = "Saatnya Kontrol: $label",
-                            message = "Buka Mode Konsultasi untuk mencatat jawaban dokter.",
+                            message = "Buka Mode Konsultasi untuk mencatat jawaban.",
                             triggerAtEpochMillis = c.appointmentAtMillis,
                             useAlarmSound = s.alarmSoundModeEnabled
                         )

@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import id.temankontrol.app.core.common.AppError
 import id.temankontrol.app.core.common.AppResult
 import id.temankontrol.app.domain.model.AccountSession
+import id.temankontrol.app.domain.model.AppFontScale
 import id.temankontrol.app.domain.model.AppLockSettings
 import id.temankontrol.app.domain.model.AppLockTimeout
 import id.temankontrol.app.domain.model.ReminderSettings
@@ -51,6 +52,7 @@ class UserPreferencesDataStore @Inject constructor(
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val APP_LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")
         val SECURE_SCREEN = booleanPreferencesKey("secure_screen")
+        val APP_FONT_SCALE = stringPreferencesKey("app_font_scale")
         val LAST_BACKUP_AT = longPreferencesKey("last_backup_at")
         val DATA_CHANGED_SINCE_BACKUP = booleanPreferencesKey("data_changed_since_backup")
         val HAS_UNSYNCED_CLOUD_CHANGES = booleanPreferencesKey("has_unsynced_cloud_changes")
@@ -92,6 +94,10 @@ class UserPreferencesDataStore @Inject constructor(
             secureScreen = prefs[Keys.SECURE_SCREEN] ?: true,
             hasDeviceCredential = true
         )
+    }
+
+    val appFontScale: Flow<AppFontScale> = safeData.map { prefs ->
+        AppFontScale.fromNameOrDefault(prefs[Keys.APP_FONT_SCALE])
     }
 
     val lastBackupAt: Flow<Instant?> = safeData.map { prefs ->
@@ -172,6 +178,10 @@ class UserPreferencesDataStore @Inject constructor(
             prefs[Keys.APP_LOCK_TIMEOUT] = updated.timeout.name
             prefs[Keys.SECURE_SCREEN] = updated.secureScreen
         }
+
+    suspend fun setAppFontScale(scale: AppFontScale): AppResult<Unit> = safeEdit { prefs ->
+        prefs[Keys.APP_FONT_SCALE] = scale.name
+    }
 
     suspend fun recordBackupCreated(at: Instant): AppResult<Unit> = safeEdit { prefs ->
         prefs[Keys.LAST_BACKUP_AT] = at.toEpochMilli()

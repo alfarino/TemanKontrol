@@ -12,6 +12,9 @@ keystore.properties
 /.idea/assetWizardSettings.xml
 .DS_Store
 /build
+**/build/
+.kotlin/
+~$*.pptx
 /captures
 .externalNativeBuild
 .cxx

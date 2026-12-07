@@ -1,7 +1,5 @@
 package id.temankontrol.app.feature.account
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,9 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -26,10 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.temankontrol.app.core.designsystem.component.AppScaffold
 import id.temankontrol.app.core.designsystem.component.AppTopBar
 import id.temankontrol.app.data.remote.TemanKontrolApiClient
-import id.temankontrol.app.ui.theme.HeroTealEndDark
-import id.temankontrol.app.ui.theme.HeroTealEndLight
-import id.temankontrol.app.ui.theme.HeroTealStartDark
-import id.temankontrol.app.ui.theme.HeroTealStartLight
 
 private enum class AuthMode {
     LOGIN,
@@ -127,33 +118,6 @@ fun AuthContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            // Mode Tabs: Masuk / Daftar
-            if (mode != AuthMode.RESET_PASSWORD) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FilterChip(
-                        selected = mode == AuthMode.LOGIN,
-                        onClick = {
-                            mode = AuthMode.LOGIN
-                            onClearFeedback()
-                        },
-                        label = { Text("Masuk") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = mode == AuthMode.REGISTER,
-                        onClick = {
-                            mode = AuthMode.REGISTER
-                            onClearFeedback()
-                        },
-                        label = { Text("Daftar Baru") },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
 
             if (uiState.errorMessage != null) {
@@ -323,25 +287,71 @@ fun AuthContent(
                 )
             }
 
-            if (mode == AuthMode.LOGIN) {
-                TextButton(
-                    onClick = {
-                        mode = AuthMode.RESET_PASSWORD
-                        onClearFeedback()
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Text("Lupa kata sandi?")
+            when (mode) {
+                AuthMode.LOGIN -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "Belum punya akun?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(
+                                onClick = {
+                                    mode = AuthMode.REGISTER
+                                    onClearFeedback()
+                                }
+                            ) {
+                                Text("Daftar", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                mode = AuthMode.RESET_PASSWORD
+                                onClearFeedback()
+                            }
+                        ) {
+                            Text("Lupa kata sandi?")
+                        }
+                    }
                 }
-            } else if (mode == AuthMode.RESET_PASSWORD) {
-                TextButton(
-                    onClick = {
-                        mode = AuthMode.LOGIN
-                        onClearFeedback()
-                    },
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                ) {
-                    Text("Kembali ke Masuk")
+                AuthMode.REGISTER -> {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Sudah punya akun?",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = {
+                                mode = AuthMode.LOGIN
+                                onClearFeedback()
+                            }
+                        ) {
+                            Text("Masuk", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                AuthMode.RESET_PASSWORD -> {
+                    TextButton(
+                        onClick = {
+                            mode = AuthMode.LOGIN
+                            onClearFeedback()
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text("Kembali ke Masuk")
+                    }
                 }
             }
 
